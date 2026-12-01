@@ -1,0 +1,82 @@
+pub mod cli_hub;
+pub mod commands;
+pub mod config_sync;
+pub mod global_hub;
+pub mod link_engine;
+pub mod model;
+pub mod paths;
+pub mod registry;
+pub mod skills_hub;
+pub mod store;
+pub mod tray;
+pub mod updater;
+
+use tauri::Manager;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    updater::recover_interrupted_update();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let _ = tray::setup_tray(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_bootstrap,
+            commands::settings_save,
+            commands::discovery_scan,
+            commands::discovery_import_mcps,
+            commands::agent_upsert,
+            commands::agent_delete,
+            commands::agent_preview_mcp,
+            commands::agent_sync_one,
+            commands::hub_sync_all,
+            commands::agent_read_raw_config,
+            commands::mcp_upsert,
+            commands::mcp_delete,
+            commands::mcp_parse_snippet,
+            commands::mcp_probe,
+            commands::mcp_assign_matrix,
+            commands::skill_adopt,
+            commands::skill_adopt_all_duplicates,
+            commands::skill_assign_matrix,
+            commands::skill_import_folder,
+            commands::skill_create,
+            commands::skill_read_doc,
+            commands::skill_save_doc,
+            commands::skill_delete_from_hub,
+            commands::cli_discover,
+            commands::cli_upsert,
+            commands::cli_delete,
+            commands::cli_register_path,
+            commands::cli_export_skill,
+            commands::rule_read,
+            commands::rule_save,
+            commands::rule_delete,
+            commands::rule_apply_to_agents,
+            commands::provider_upsert,
+            commands::provider_delete,
+            commands::provider_apply,
+            commands::backup_list,
+            commands::backup_restore,
+            commands::doctor_audit,
+            commands::doctor_clean_broken_links,
+            commands::os_open_path,
+            commands::os_open_url,
+            updater::updater_info,
+            updater::updater_check,
+            updater::updater_download,
+            updater::updater_apply_and_restart,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Easy-AgentHub");
+}

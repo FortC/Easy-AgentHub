@@ -1,0 +1,60 @@
+{
+  "name": "easy-agenthub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Easy-AgentHub — AI Agent 能力统一控制中心：集中管理 MCP、Skills、CLI 工具与全局配置，通过软连接 / NTFS 联接与无损配置同步一键分发至 Claude Code、Codex、Antigravity、Gemini、ZCode、WorkBuddy、Qoder、T3Code、CherryNeo、MiniMax、MiMo、Cursor、VS Code 等所有 AI 工具",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Caoyuhao",
+    "email": "1245507952@qq.com",
+    "url": "https://www.clblog.online"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FortC/Easy-AgentHub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/FortC/Easy-AgentHub/issues"
+  },
+  "homepage": "https://github.com/FortC/Easy-AgentHub#readme",
+  "keywords": [
+    "ai",
+    "agent",
+    "mcp",
+    "skills",
+    "cli",
+    "symlink",
+    "claude",
+    "codex",
+    "gemini",
+    "antigravity",
+    "tauri"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "icon": "node scripts/make_icon.mjs && npx tauri icon src-tauri/app-icon.png",
+    "build:cli": "cargo build --manifest-path src-tauri/Cargo.toml --release --bin easy-agenthub-cli",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "dist": "npm run build:cli && npx tauri build && node scripts/stage_release_dir.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "~2.12.0",
+    "@tauri-apps/plugin-dialog": "~2.8.0",
+    "pinia": "^3.0.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "@vitejs/plugin-vue": "^5.2.0",
+    "typescript": "~5.8.0",
+    "vite": "^6.0.0",
+    "vue-tsc": "^2.2.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}

@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Frontend build
+dist/
+dist-release/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Local & publish metadata
+.easy-publish.json
+.env
+.env.*
+*.pem
+*.key
+servers.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+*.log
