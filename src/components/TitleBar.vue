@@ -1,11 +1,7 @@
 <template>
   <header class="titlebar" data-tauri-drag-region>
     <div class="tb-left" data-tauri-drag-region>
-      <div class="tb-logo">
-        <span class="dot-c" />
-        <span class="dot-s dot-1" />
-        <span class="dot-s dot-2" />
-      </div>
+      <img :src="appLogo" alt="EH" class="tb-logo-img" />
       <span class="tb-brand">Easy-AgentHub</span>
       <span class="tb-sub">AI Agent 能力统一控制中心</span>
     </div>
@@ -69,6 +65,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Icon from "./Icon.vue";
 import { useHubStore } from "../stores/hub";
+import appLogo from "../assets/app-icon.png";
 
 const hub = useHubStore();
 
@@ -113,37 +110,11 @@ async function closeWin() {
   align-items: center;
   gap: 9px;
 }
-.tb-logo {
-  position: relative;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #22305a 0%, #3b58d9 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.dot-c {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ffffff;
-}
-.dot-s {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-}
-.dot-1 {
-  top: 3px;
-  right: 3px;
-  background: #38bdf8;
-}
-.dot-2 {
-  bottom: 3px;
-  left: 3px;
-  background: #34d399;
+.tb-logo-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
 }
 .tb-brand {
   font-weight: 700;

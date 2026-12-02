@@ -15,6 +15,7 @@ export interface AppSettings {
   update_channel: string;
   update_auto_check: boolean;
   minimize_to_tray: boolean;
+  instant_sync: boolean;
 }
 
 export interface AgentProfile {
@@ -298,6 +299,7 @@ export interface DashboardSnapshot {
   mcp_count: number;
   skill_hub_count: number;
   duplicate_skill_count: number;
+  true_duplicate_skill_count: number;
   active_links_count: number;
   broken_links_count: number;
   cli_count: number;

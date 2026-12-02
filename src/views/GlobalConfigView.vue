@@ -56,8 +56,14 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">规则正文（Markdown，保存后通过软连 / 硬链同步给各 Agent）</label>
-          <textarea v-model="ruleContent" class="textarea" rows="13" />
+          <label class="form-label">规则正文（Markdown，按 <code>Ctrl+S</code> 保存，通过软连 / 硬链同步给各 Agent）</label>
+          <textarea
+            v-model="ruleContent"
+            class="textarea"
+            rows="13"
+            @keydown.ctrl.s.prevent="saveCurrentRule"
+            @keydown.meta.s.prevent="saveCurrentRule"
+          />
         </div>
 
         <div class="rule-targets">

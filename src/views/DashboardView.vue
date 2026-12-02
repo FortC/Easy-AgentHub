@@ -75,21 +75,91 @@
       </div>
     </div>
 
-    <!-- 重复 Skill 一键去重提醒条 -->
-    <div v-if="hub.dashboard.duplicate_skill_count > 0" class="alert-banner">
+    <!-- 首次 3 步极速上手向导（当中央库尚未初始化时展示） -->
+    <div
+      v-if="hub.dashboard.mcp_count === 0 || hub.dashboard.skill_hub_count === 0"
+      class="card onboard-card"
+    >
+      <div class="ob-head">
+        <div>
+          <strong>3 步完成全机 AI 工具统一托管</strong>
+          <span class="muted" style="margin-left: 8px; font-size: 12px">
+            所有改动前均自动生成备份快照，可随时一键回滚
+          </span>
+        </div>
+        <button class="btn btn-xs btn-primary" :disabled="quickSetupRunning" @click="runOneClickStarter">
+          <Icon name="rocket" :size="12" />
+          <span>{{ quickSetupRunning ? "处理中…" : "推荐：一键导入 MCP 并去重跨工具 Skill" }}</span>
+        </button>
+      </div>
+      <div class="ob-steps">
+        <div class="ob-step" :class="{ done: hub.dashboard.mcp_count > 0 }">
+          <span class="ob-num">{{ hub.dashboard.mcp_count > 0 ? "✓" : "1" }}</span>
+          <div class="ob-body">
+            <strong>导入已有 MCP 服务</strong>
+            <p>自动扫描本机 19 款工具，将现有 MCP 统一收归中央仓库</p>
+            <button class="btn btn-xs" @click="openDiscovery">扫描并导入</button>
+          </div>
+        </div>
+        <div class="ob-step" :class="{ done: hub.dashboard.skill_hub_count > 0 }">
+          <span class="ob-num">{{ hub.dashboard.skill_hub_count > 0 ? "✓" : "2" }}</span>
+          <div class="ob-body">
+            <strong>合并重复 Skill 为软连接</strong>
+            <p>
+              当前检出 <strong>{{ hub.dashboard.true_duplicate_skill_count }}</strong> 个跨工具重复项（共 {{ hub.dashboard.duplicate_skill_count }} 个本地副本）
+            </p>
+            <button
+              class="btn btn-xs btn-success"
+              :disabled="adoptingAll || hub.dashboard.true_duplicate_skill_count === 0"
+              @click="adoptCrossToolDuplicates"
+            >
+              仅合并跨工具重复项 ({{ hub.dashboard.true_duplicate_skill_count }})
+            </button>
+          </div>
+        </div>
+        <div class="ob-step" :class="{ done: hub.dashboard.active_links_count > 1 }">
+          <span class="ob-num">3</span>
+          <div class="ob-body">
+            <strong>一屏矩阵自由分发</strong>
+            <p>进入双向矩阵勾选任意工具，支持开启「即时生效」点选即落盘</p>
+            <button class="btn btn-xs" @click="hub.activeTab = 'matrix'">打开双向矩阵</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 重复 Skill 精准去重提醒条 -->
+    <div v-if="hub.dashboard.true_duplicate_skill_count > 0 || hub.dashboard.duplicate_skill_count > 0" class="alert-banner">
       <div class="ab-left">
         <Icon name="alert" :size="16" />
         <div>
-          <strong>检测到 {{ hub.dashboard.duplicate_skill_count }} 个未纳管或跨工具重复的本地 Skill</strong>
+          <strong v-if="hub.dashboard.true_duplicate_skill_count > 0">
+            检测到 {{ hub.dashboard.true_duplicate_skill_count }} 个跨工具重复副本 Skill（另有 {{ Math.max(0, hub.dashboard.duplicate_skill_count - hub.dashboard.true_duplicate_skill_count) }} 个单工具本地 Skill）
+          </strong>
+          <strong v-else>
+            检测到 {{ hub.dashboard.duplicate_skill_count }} 个尚未纳管的单工具本地 Skill
+          </strong>
           <p>
-            可一键迁入中央仓库 <code>~/.easy-agenthub/skills</code>，自动备份原文件并将各工具目录原地替换为 NTFS Junction 软连接，从此一处修改全工具生效。
+            推荐先点击「仅合并跨工具重复项」，仅将多处重复的 Skill 自动备份迁入 <code>~/.easy-agenthub/skills</code> 并转为免提权 NTFS Junction 软连接，无心理负担。
           </p>
         </div>
       </div>
       <div class="actions-row">
         <button class="btn btn-sm" @click="hub.activeTab = 'skills'">逐项查看</button>
-        <button class="btn btn-sm btn-primary" :disabled="adoptingAll" @click="adoptAllDuplicates">
-          {{ adoptingAll ? "处理中…" : "一键纳管并转为软连接" }}
+        <button
+          v-if="hub.dashboard.true_duplicate_skill_count > 0"
+          class="btn btn-sm btn-primary"
+          :disabled="adoptingAll"
+          @click="adoptCrossToolDuplicates"
+        >
+          {{ adoptingAll ? "处理中…" : `仅合并重复项 (${hub.dashboard.true_duplicate_skill_count})` }}
+        </button>
+        <button
+          class="btn btn-sm"
+          :disabled="adoptingAll"
+          @click="adoptAllDuplicates"
+        >
+          全量纳管 ({{ hub.dashboard.duplicate_skill_count }})
         </button>
       </div>
     </div>
@@ -279,6 +349,7 @@ import type { DiscoveryReport, McpEntry } from "../types";
 const hub = useHubStore();
 const discovering = ref(false);
 const adoptingAll = ref(false);
+const quickSetupRunning = ref(false);
 const discOpen = ref(false);
 const discReport = ref<DiscoveryReport | null>(null);
 
@@ -365,18 +436,71 @@ async function adoptOne(skillId: string) {
   }
 }
 
-async function adoptAllDuplicates() {
+async function adoptCrossToolDuplicates() {
   adoptingAll.value = true;
   try {
-    const logs = await api.skillAdoptAllDuplicates();
+    const logs = await api.skillAdoptAllDuplicates(true);
     const ok = logs.filter((l) => l.status === "ok").length;
-    hub.notify(`已完成批量纳管去重，执行 ${ok} 项软连接替换（原副本已自动备份）`, "success");
+    hub.notify(`已精准合并跨工具重复项，完成 ${ok} 处软连接替换（原副本已自动备份）`, "success");
+    await hub.refresh();
+    if (discOpen.value) discReport.value = await api.discoveryScan();
+  } catch (e) {
+    hub.notify(`合并失败：${String(e)}`, "error");
+  } finally {
+    adoptingAll.value = false;
+  }
+}
+
+async function adoptAllDuplicates() {
+  const ok = await hub.confirm(
+    `确定将本机全部 ${hub.dashboard.duplicate_skill_count} 个本地 Skill 副本统一迁入中央仓库并原地替换为软连接？\n所有原目录将先自动备份至 ~/.easy-agenthub/backups/。`,
+    { title: "全量纳管本地 Skills", confirmText: "确认全量纳管" },
+  );
+  if (!ok) return;
+  adoptingAll.value = true;
+  try {
+    const logs = await api.skillAdoptAllDuplicates(false);
+    const cnt = logs.filter((l) => l.status === "ok").length;
+    hub.notify(`已完成批量纳管去重，执行 ${cnt} 项软连接替换（原副本已自动备份）`, "success");
     await hub.refresh();
     if (discOpen.value) discReport.value = await api.discoveryScan();
   } catch (e) {
     hub.notify(`批量纳管失败：${String(e)}`, "error");
   } finally {
     adoptingAll.value = false;
+  }
+}
+
+async function runOneClickStarter() {
+  quickSetupRunning.value = true;
+  try {
+    const rep = await api.discoveryScan();
+    const seen = new Set<string>();
+    const newMcps: McpEntry[] = [];
+    for (const item of rep.discovered_mcps) {
+      if (!item.already_in_hub && !seen.has(item.id)) {
+        seen.add(item.id);
+        newMcps.push(item.entry);
+      }
+    }
+    let mcpImported = 0;
+    if (newMcps.length > 0) {
+      mcpImported = await api.discoveryImportMcps(newMcps, true);
+    }
+    let skillActions = 0;
+    if (rep.duplicate_skill_count > 0) {
+      const logs = await api.skillAdoptAllDuplicates(true);
+      skillActions = logs.filter((l) => l.status === "ok").length;
+    }
+    hub.notify(
+      `快速初始化完成：导入 ${mcpImported} 个 MCP，完成 ${skillActions} 处重复 Skill 软连接去重`,
+      "success",
+    );
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`初始化失败：${String(e)}`, "error");
+  } finally {
+    quickSetupRunning.value = false;
   }
 }
 
@@ -452,6 +576,60 @@ async function syncOne(id: string, name: string) {
 }
 .txt-warn {
   color: var(--amber);
+}
+.onboard-card {
+  margin-bottom: 16px;
+  border-color: rgba(91, 124, 255, 0.35);
+}
+.ob-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ob-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ob-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+.ob-step.done {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.ob-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ob-step.done .ob-num {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+.ob-body strong {
+  font-size: 13px;
+}
+.ob-body p {
+  margin: 3px 0 8px;
+  font-size: 11.5px;
+  color: var(--text-2);
 }
 .alert-banner {
   display: flex;

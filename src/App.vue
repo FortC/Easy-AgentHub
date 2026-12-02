@@ -20,6 +20,24 @@
     <ToastStack />
     <ConfirmDialog />
     <CommandPalette />
+
+    <!-- 底部浮动待同步操作条（防止勾选后忘记落盘） -->
+    <div v-if="hub.hasPendingSync && !hub.settings.instant_sync" class="pending-bar">
+      <div class="pb-left">
+        <span class="pb-dot" />
+        <span>你有尚未写入磁盘的配置 / 软连接变更</span>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-xs" @click="hub.hasPendingSync = false">稍后</button>
+        <button
+          class="btn btn-xs btn-primary"
+          :disabled="hub.syncing"
+          @click="hub.syncAll()"
+        >
+          {{ hub.syncing ? "同步中…" : "立即一键同步 (Ctrl+Shift+S)" }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -49,6 +67,9 @@ function onGlobalKey(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     hub.paletteOpen = !hub.paletteOpen;
+  } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    void hub.syncAll();
   }
 }
 
@@ -85,5 +106,33 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+.pending-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 9px 14px;
+  border-radius: var(--radius-m);
+  background: var(--bg-elevated);
+  border: 1px solid rgba(91, 124, 255, 0.55);
+  box-shadow: var(--shadow-modal);
+  z-index: 1200;
+  font-size: 12.5px;
+}
+.pb-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.pb-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
 }
 </style>

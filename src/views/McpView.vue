@@ -33,6 +33,10 @@
       <div v-for="m in hub.state.mcps" :key="m.id" class="card mcp-card">
         <div class="mc-top">
           <div class="mc-title-group">
+            <label class="switch" title="快捷启用 / 停用该 MCP 服务">
+              <input type="checkbox" :checked="m.enabled" @change="toggleMcpEnabled(m)" />
+              <span class="switch-track" />
+            </label>
             <strong class="mono mc-id">{{ m.id }}</strong>
             <span class="pill pill-cyan">{{ m.transport }}</span>
             <span v-if="!m.enabled" class="pill pill-rose">已停用</span>
@@ -371,6 +375,20 @@ async function saveMcp() {
     await hub.refresh();
   } catch (e) {
     hub.notify(`保存失败：${String(e)}`, "error");
+  }
+}
+
+async function toggleMcpEnabled(entry: McpEntry) {
+  try {
+    await api.mcpUpsert({ ...entry, enabled: !entry.enabled });
+    hub.markPendingSync();
+    hub.notify(
+      entry.enabled ? `已停用 MCP「${entry.id}」（同步后生效）` : `已启用 MCP「${entry.id}」（同步后生效）`,
+      "info",
+    );
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`切换失败：${String(e)}`, "error");
   }
 }
 

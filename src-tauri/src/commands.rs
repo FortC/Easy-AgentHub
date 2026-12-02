@@ -196,6 +196,99 @@ pub fn agent_read_raw_config(path: String) -> Result<String, String> {
     fs::read_to_string(&p).map_err(|e| format!("读取文件失败: {e}"))
 }
 
+#[tauri::command]
+pub fn agent_clone_from(
+    source_agent_id: String,
+    target_agent_id: String,
+    clone_mcps: bool,
+    clone_skills: bool,
+    clone_rule: bool,
+    sync_now: bool,
+) -> Result<SyncSummary, String> {
+    if source_agent_id == target_agent_id {
+        return Err("源工具与目标工具不能相同".into());
+    }
+    let settings = load_settings();
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    let src = state
+        .agents
+        .iter()
+        .find(|a| a.id == source_agent_id)
+        .cloned()
+        .ok_or_else(|| format!("未找到源工具: {source_agent_id}"))?;
+    let target = state
+        .agents
+        .iter_mut()
+        .find(|a| a.id == target_agent_id)
+        .ok_or_else(|| format!("未找到目标工具: {target_agent_id}"))?;
+
+    if clone_mcps {
+        target.assigned_mcps = src.assigned_mcps.clone();
+    }
+    if clone_skills {
+        target.assigned_skills = src.assigned_skills.clone();
+    }
+    if clone_rule && src.assigned_rule_id.is_some() {
+        target.assigned_rule_id = src.assigned_rule_id.clone();
+    }
+    let target_name = target.name.clone();
+    save_hub_state(&root, &state)?;
+
+    if sync_now {
+        let res = sync_single_agent(&root, &state, &settings, &target_agent_id)?;
+        state.last_sync_at = Some(Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
+        let _ = save_hub_state(&root, &state);
+        Ok(res)
+    } else {
+        Ok(SyncSummary {
+            total_ok: 1,
+            total_skipped: 0,
+            total_errors: 0,
+            backup_id: None,
+            logs: vec![SyncActionLog {
+                target: target_name,
+                kind: "clone".into(),
+                status: "ok".into(),
+                detail: format!("已从 {} 克隆配置分配", src.name),
+            }],
+        })
+    }
+}
+
+#[tauri::command]
+pub fn agent_import_unmanaged_mcps(agent_id: String) -> Result<usize, String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    let agent = state
+        .agents
+        .iter()
+        .find(|a| a.id == agent_id)
+        .cloned()
+        .ok_or_else(|| format!("未找到工具: {agent_id}"))?;
+    let disk_mcps = crate::config_sync::read_agent_mcps(&agent)?;
+    let mut imported = 0usize;
+    let mut newly_bound: Vec<String> = Vec::new();
+    for m in disk_mcps {
+        if !state.mcps.iter().any(|x| x.id == m.id) {
+            newly_bound.push(m.id.clone());
+            state.mcps.push(m);
+            imported += 1;
+        } else {
+            newly_bound.push(m.id);
+        }
+    }
+    if let Some(a) = state.agents.iter_mut().find(|x| x.id == agent_id) {
+        for id in newly_bound {
+            if !a.assigned_mcps.contains(&id) {
+                a.assigned_mcps.push(id);
+            }
+        }
+    }
+    save_hub_state(&root, &state)?;
+    Ok(imported)
+}
+
 // ---------------- MCP 管理 ----------------
 
 #[tauri::command]
@@ -313,14 +406,20 @@ pub fn skill_adopt(skill_id: String, preferred_agent_id: Option<String>) -> Resu
 }
 
 #[tauri::command]
-pub fn skill_adopt_all_duplicates() -> Result<Vec<SyncActionLog>, String> {
+pub fn skill_adopt_all_duplicates(only_cross_tool: Option<bool>) -> Result<Vec<SyncActionLog>, String> {
     let settings = load_settings();
     let root = active_hub_root();
     let mut state = load_hub_state(&root);
     let skills = scan_all_skills(&root, &state.agents);
+    let strict_dup = only_cross_tool.unwrap_or(false);
     let mut all_logs = Vec::new();
     for sk in skills {
-        if !sk.duplicate_copies.is_empty() {
+        let should_adopt = if strict_dup {
+            sk.duplicate_copies.len() >= 2
+        } else {
+            !sk.duplicate_copies.is_empty()
+        };
+        if should_adopt {
             match adopt_skill_to_hub(
                 &root,
                 &mut state.agents,
@@ -337,6 +436,34 @@ pub fn skill_adopt_all_duplicates() -> Result<Vec<SyncActionLog>, String> {
                     detail: e,
                 }),
             }
+        }
+    }
+    save_hub_state(&root, &state)?;
+    Ok(all_logs)
+}
+
+#[tauri::command]
+pub fn skill_adopt_batch(skill_ids: Vec<String>) -> Result<Vec<SyncActionLog>, String> {
+    let settings = load_settings();
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    let mut all_logs = Vec::new();
+    for sid in skill_ids {
+        match adopt_skill_to_hub(
+            &root,
+            &mut state.agents,
+            &sid,
+            None,
+            &settings.link_mode,
+            settings.auto_backup,
+        ) {
+            Ok(logs) => all_logs.extend(logs),
+            Err(e) => all_logs.push(SyncActionLog {
+                target: sid,
+                kind: "skill".into(),
+                status: "error".into(),
+                detail: e,
+            }),
         }
     }
     save_hub_state(&root, &state)?;

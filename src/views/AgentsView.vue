@@ -77,23 +77,38 @@
           </div>
         </div>
         <div class="actions-row">
+          <label class="instant-pill" title="开启后每次勾选 MCP 或 Skill 将立即自动写入磁盘并建立软连接">
+            <input
+              type="checkbox"
+              :checked="hub.settings.instant_sync"
+              @change="hub.toggleInstantSync()"
+            />
+            <span>即时生效</span>
+          </label>
+          <button
+            class="btn btn-sm"
+            title="一键克隆另一个 AI 工具的 MCP、Skills 与全局规则到当前工具"
+            @click="openCloneModal"
+          >
+            <Icon name="copy" :size="13" /> 从其他工具克隆
+          </button>
           <button
             v-if="selected.mcp_config_resolved && selected.mcp_config_exists"
             class="btn btn-sm"
             title="只读查看磁盘上的原始 JSON / TOML 配置文件"
             @click="openRawConfig"
           >
-            <Icon name="code" :size="13" /> 查看原始配置
+            <Icon name="code" :size="13" /> 原始配置
           </button>
           <button
             v-if="selected.profile.mcp_config_path"
             class="btn btn-sm"
             @click="openDiffPreview"
           >
-            <Icon name="eye" :size="13" /> 预览配置 Diff
+            <Icon name="eye" :size="13" /> 预览 Diff
           </button>
           <button class="btn btn-sm btn-primary" :disabled="syncingOne" @click="syncCurrent">
-            <Icon name="zap" :size="13" /> {{ syncingOne ? "同步中…" : "立即同步该工具" }}
+            <Icon name="zap" :size="13" /> {{ syncingOne ? "同步中…" : "立即同步" }}
           </button>
         </div>
       </div>
@@ -166,8 +181,13 @@
         </div>
 
         <div v-if="unmanagedOnDisk.length > 0" class="card" style="margin-top: 14px">
-          <div style="font-size: 12.5px; font-weight: 600; margin-bottom: 6px">
-            该工具配置文件中现有的未纳管 MCP（同步时将自动保留不被覆盖）：
+          <div class="actions-row" style="justify-content: space-between; margin-bottom: 8px">
+            <span style="font-size: 12.5px; font-weight: 600">
+              该工具磁盘中现有的未纳管 MCP（同步时自动保留，也可一键收归中央库）：
+            </span>
+            <button class="btn btn-xs btn-primary" @click="importCurrentUnmanagedMcps">
+              <Icon name="download" :size="12" /> 一键导入至中央 MCP 库
+            </button>
           </div>
           <div class="actions-row">
             <span v-for="n in unmanagedOnDisk" :key="n" class="pill mono">{{ n }}</span>
@@ -348,6 +368,46 @@
       @confirm="confirmSyncAfterDiff"
     />
 
+    <!-- 从其他工具一键克隆配置弹窗 -->
+    <Modal
+      :open="cloneOpen"
+      :title="`一键克隆配置至「${selected?.profile.name || ''}」`"
+      width="500px"
+      @close="cloneOpen = false"
+    >
+      <div class="form-group">
+        <label class="form-label">选择源 AI 工具（将复制它的托管分配）</label>
+        <select v-model="cloneForm.sourceId" class="select">
+          <option
+            v-for="a in hub.agentsRuntime.filter((x) => x.profile.id !== selected?.profile.id)"
+            :key="a.profile.id"
+            :value="a.profile.id"
+          >
+            {{ a.profile.name }}（MCP {{ a.profile.assigned_mcps.length }} / Skill {{ a.profile.assigned_skills.length }}）
+          </option>
+        </select>
+      </div>
+      <div class="actions-row" style="margin-bottom: 8px">
+        <label class="instant-pill">
+          <input v-model="cloneForm.mcps" type="checkbox" /> 克隆 MCP
+        </label>
+        <label class="instant-pill">
+          <input v-model="cloneForm.skills" type="checkbox" /> 克隆 Skills 软连
+        </label>
+        <label class="instant-pill">
+          <input v-model="cloneForm.rule" type="checkbox" /> 克隆全局规则
+        </label>
+      </div>
+      <p class="faint" style="margin: 6px 0 0; font-size: 12px">
+        点击「克隆并立即同步」将自动备份目标工具原配置后写入并建立软连接。
+      </p>
+      <template #footer>
+        <button class="btn" @click="cloneOpen = false">取消</button>
+        <button class="btn" @click="runClone(false)">仅复制分配</button>
+        <button class="btn btn-primary" @click="runClone(true)">克隆并立即同步</button>
+      </template>
+    </Modal>
+
     <!-- 原始配置文件查看器 -->
     <Modal
       :open="rawOpen"
@@ -522,9 +582,23 @@ function linkBadgeClass(state: string) {
   return "";
 }
 
-async function persistAgent(next: AgentProfile) {
+async function persistAgent(next: AgentProfile, allowInstant = false) {
   await api.agentUpsert(next);
-  hub.markPendingSync();
+  if (allowInstant && hub.settings.instant_sync) {
+    try {
+      const res = await api.agentSyncOne(next.id);
+      hub.lastSyncSummary = res;
+      if (res.total_errors > 0) {
+        hub.notify(`即时同步存在 ${res.total_errors} 项异常`, "warn");
+      } else {
+        hub.notify(`已即时同步至 ${next.name}`, "success");
+      }
+    } catch (e) {
+      hub.notify(`即时同步失败：${String(e)}`, "error");
+    }
+  } else {
+    hub.markPendingSync();
+  }
   await hub.refresh();
 }
 
@@ -534,7 +608,7 @@ async function toggleAgentMcp(mcpId: string) {
   const idx = p.assigned_mcps.indexOf(mcpId);
   if (idx >= 0) p.assigned_mcps.splice(idx, 1);
   else p.assigned_mcps.push(mcpId);
-  await persistAgent(p);
+  await persistAgent(p, true);
 }
 
 async function assignAllMcps(selectAll: boolean) {
@@ -543,7 +617,7 @@ async function assignAllMcps(selectAll: boolean) {
     ...selected.value.profile,
     assigned_mcps: selectAll ? hub.state.mcps.map((m) => m.id) : [],
   };
-  await persistAgent(p);
+  await persistAgent(p, true);
 }
 
 async function toggleAgentSkill(skillId: string) {
@@ -552,7 +626,7 @@ async function toggleAgentSkill(skillId: string) {
   const idx = p.assigned_skills.indexOf(skillId);
   if (idx >= 0) p.assigned_skills.splice(idx, 1);
   else p.assigned_skills.push(skillId);
-  await persistAgent(p);
+  await persistAgent(p, true);
 }
 
 async function assignAllSkills(selectAll: boolean) {
@@ -561,7 +635,70 @@ async function assignAllSkills(selectAll: boolean) {
     ...selected.value.profile,
     assigned_skills: selectAll ? hubSkills.value.map((s) => s.id) : [],
   };
-  await persistAgent(p);
+  await persistAgent(p, true);
+}
+
+async function importCurrentUnmanagedMcps() {
+  if (!selected.value) return;
+  try {
+    const cnt = await api.agentImportUnmanagedMcps(selected.value.profile.id);
+    hub.notify(`已将 ${selected.value.profile.name} 中的 ${cnt} 个新 MCP 纳入中央仓库`, "success");
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`导入失败：${String(e)}`, "error");
+  }
+}
+
+const cloneOpen = ref(false);
+const cloneForm = reactive({
+  sourceId: "",
+  mcps: true,
+  skills: true,
+  rule: true,
+});
+
+function openCloneModal() {
+  if (!selected.value) return;
+  const candidates = hub.agentsRuntime.filter(
+    (x) => x.profile.id !== selected.value!.profile.id,
+  );
+  const richest = [...candidates].sort(
+    (a, b) =>
+      b.profile.assigned_mcps.length +
+      b.profile.assigned_skills.length -
+      (a.profile.assigned_mcps.length + a.profile.assigned_skills.length),
+  )[0];
+  cloneForm.sourceId = richest?.profile.id ?? candidates[0]?.profile.id ?? "";
+  cloneForm.mcps = true;
+  cloneForm.skills = true;
+  cloneForm.rule = true;
+  cloneOpen.value = true;
+}
+
+async function runClone(syncNow: boolean) {
+  if (!selected.value || !cloneForm.sourceId) return;
+  try {
+    const res = await api.agentCloneFrom(
+      cloneForm.sourceId,
+      selected.value.profile.id,
+      cloneForm.mcps,
+      cloneForm.skills,
+      cloneForm.rule,
+      syncNow,
+    );
+    cloneOpen.value = false;
+    hub.lastSyncSummary = res;
+    if (!syncNow) hub.markPendingSync();
+    hub.notify(
+      syncNow
+        ? `克隆并同步完成（成功 ${res.total_ok}，失败 ${res.total_errors}）`
+        : "已克隆配置分配，点击同步即可生效",
+      res.total_errors ? "warn" : "success",
+    );
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`克隆失败：${String(e)}`, "error");
+  }
 }
 
 async function onGranularityChange(e: Event) {
@@ -931,5 +1068,18 @@ async function createCustomAgent() {
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-all;
+}
+.instant-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
 }
 </style>

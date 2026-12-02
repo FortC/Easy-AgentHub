@@ -4,7 +4,7 @@
       <div class="modal-box" :style="{ maxWidth: width }">
         <div class="modal-head">
           <h3>{{ title }}</h3>
-          <button class="btn btn-ghost btn-xs" @click="$emit('close')">
+          <button class="btn btn-ghost btn-xs" title="关闭 (Esc)" @click="$emit('close')">
             <Icon name="x" :size="14" />
           </button>
         </div>
@@ -20,9 +20,10 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted, onUnmounted } from "vue";
 import Icon from "./Icon.vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     open: boolean;
     title: string;
@@ -31,7 +32,17 @@ withDefaults(
   { width: "620px" },
 );
 
-defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [] }>();
+
+function onKey(e: KeyboardEvent) {
+  if (props.open && e.key === "Escape") {
+    e.stopPropagation();
+    emit("close");
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onKey));
+onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <style scoped>

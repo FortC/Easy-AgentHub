@@ -9,13 +9,13 @@
       </div>
       <div class="actions-row">
         <button
-          v-if="duplicateCount > 0"
+          v-if="trueDupCount > 0"
           class="btn btn-sm btn-success"
           :disabled="adoptingAll"
-          @click="adoptAll"
+          @click="adoptCrossToolOnly"
         >
           <Icon name="link" :size="13" />
-          <span>{{ adoptingAll ? "去重中…" : `一键纳管全部副本 (${duplicateCount})` }}</span>
+          <span>{{ adoptingAll ? "去重中…" : `仅合并跨工具重复 (${trueDupCount})` }}</span>
         </button>
         <button class="btn btn-sm" @click="importFolder">
           <Icon name="folder" :size="13" /> 从本地导入目录
@@ -31,16 +31,25 @@
         <input
           v-model="search"
           class="input"
-          style="width: 260px"
+          style="width: 240px"
           placeholder="搜索 Skill 名称或描述…"
         />
-        <select v-model="agentFilter" class="select" style="width: 200px">
+        <select v-model="agentFilter" class="select" style="width: 190px">
           <option value="">全部 AI 工具来源</option>
           <option v-for="a in hub.agentsRuntime.filter((x) => x.installed)" :key="a.profile.id" :value="a.profile.id">
             仅看 {{ a.profile.name }}
           </option>
         </select>
+        <div class="seg-tabs">
+          <button class="seg-tab" :class="{ active: viewMode === 'card' }" @click="viewMode = 'card'">
+            卡片
+          </button>
+          <button class="seg-tab" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
+            紧凑列表
+          </button>
+        </div>
       </div>
+
       <div class="seg-tabs">
         <button class="seg-tab" :class="{ active: filter === 'all' }" @click="filter = 'all'">
           全部 ({{ hub.skills.length }})
@@ -48,8 +57,28 @@
         <button class="seg-tab" :class="{ active: filter === 'hub' }" @click="filter = 'hub'">
           中央已纳管 ({{ hubCount }})
         </button>
+        <button class="seg-tab" :class="{ active: filter === 'true_dup' }" @click="filter = 'true_dup'">
+          跨工具重复 ({{ trueDupCount }})
+        </button>
         <button class="seg-tab" :class="{ active: filter === 'dup' }" @click="filter = 'dup'">
-          待纳管 / 重复 ({{ duplicateCount }})
+          未纳管 ({{ unmanagedCount }})
+        </button>
+      </div>
+    </div>
+
+    <!-- 批量多选工具栏 -->
+    <div v-if="selectedIds.length > 0" class="batch-bar">
+      <div class="actions-row">
+        <strong>已勾选 {{ selectedIds.length }} 个 Skill</strong>
+        <button class="btn btn-xs" @click="selectAllFiltered">全选当前筛选 ({{ filteredSkills.length }})</button>
+        <button class="btn btn-xs" @click="selectedIds = []">清空勾选</button>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-xs btn-success" :disabled="batchBusy" @click="batchAdoptSelected">
+          <Icon name="link" :size="12" /> {{ batchBusy ? "处理中…" : "批量纳管并转软连" }}
+        </button>
+        <button class="btn btn-xs btn-primary" @click="openPackPresetModal">
+          <Icon name="layers" :size="12" /> 打包为场景套件
         </button>
       </div>
     </div>
@@ -59,15 +88,27 @@
       <p>可点击右上角新建空白 Skill、导入本地目录，或切换到「全部」查看本机发现的 Skill。</p>
     </div>
 
-    <div v-else class="skill-grid">
-      <div v-for="s in filteredSkills" :key="s.id" class="card skill-card">
+    <!-- 卡片视图 -->
+    <div v-else-if="viewMode === 'card'" class="skill-grid">
+      <div
+        v-for="s in filteredSkills"
+        :key="s.id"
+        class="card skill-card"
+        :class="{ 'is-selected': selectedIds.includes(s.id) }"
+      >
         <div class="sk-head">
           <div class="sk-title-wrap">
+            <input
+              type="checkbox"
+              :checked="selectedIds.includes(s.id)"
+              title="勾选用于批量纳管或打包为场景套件"
+              @change="toggleSelect(s.id)"
+            />
             <strong class="mono sk-id">{{ s.id }}</strong>
             <span v-if="s.in_hub" class="pill pill-violet">中央真源</span>
             <span v-else class="pill pill-amber">未纳管</span>
             <span v-if="s.duplicate_copies.length >= 2" class="pill pill-rose">
-              重复 {{ s.duplicate_copies.length }} 份副本
+              重复 {{ s.duplicate_copies.length }} 份
             </span>
           </div>
           <span class="faint mono" style="font-size: 11px">
@@ -77,7 +118,6 @@
 
         <p class="sk-desc">{{ s.description || "无 SKILL.md 描述" }}</p>
 
-        <!-- 部署状态标签 -->
         <div class="sk-deps">
           <span v-if="s.deployments.length === 0" class="faint" style="font-size: 11.5px">尚未软连到任何工具</span>
           <span
@@ -97,21 +137,21 @@
             class="btn btn-xs btn-success"
             @click="adoptOne(s.id)"
           >
-            <Icon name="link" :size="12" /> 一键纳管转软连
+            <Icon name="link" :size="12" /> 纳管转软连
           </button>
           <button
             v-if="s.in_hub"
             class="btn btn-xs btn-primary"
             @click="openLinkMatrix(s)"
           >
-            <Icon name="bot" :size="12" /> 软连分发矩阵
+            <Icon name="bot" :size="12" /> 软连分发
           </button>
           <button
             v-if="s.in_hub"
             class="btn btn-xs"
             @click="openDocEditor(s)"
           >
-            <Icon name="edit" :size="12" /> 编辑 SKILL.md
+            <Icon name="edit" :size="12" /> 编辑
           </button>
           <button
             v-if="s.in_hub"
@@ -127,6 +167,59 @@
             title="从中央仓库删除并清理所有软连接"
             @click="deleteHubSkill(s.id)"
           >
+            <Icon name="trash" :size="12" />
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 紧凑列表视图（适合浏览 100+ Skills） -->
+    <div v-else class="card list-table-wrap" style="padding: 0">
+      <div
+        v-for="s in filteredSkills"
+        :key="s.id"
+        class="list-row"
+        :class="{ 'is-selected': selectedIds.includes(s.id) }"
+      >
+        <input
+          type="checkbox"
+          :checked="selectedIds.includes(s.id)"
+          @change="toggleSelect(s.id)"
+        />
+        <div class="lr-main">
+          <div class="lr-top">
+            <strong class="mono">{{ s.id }}</strong>
+            <span v-if="s.in_hub" class="pill pill-violet">中央</span>
+            <span v-else class="pill pill-amber">本地</span>
+            <span v-if="s.duplicate_copies.length >= 2" class="pill pill-rose">
+              重复 {{ s.duplicate_copies.length }} 份
+            </span>
+            <span
+              v-for="d in s.deployments.slice(0, 4)"
+              :key="`${d.agent_id}-${d.target_path}`"
+              class="pill"
+              :class="depClass(d.state)"
+            >
+              {{ d.agent_name }}
+            </span>
+          </div>
+          <div class="faint truncate" style="font-size: 11.5px">{{ s.description || "—" }}</div>
+        </div>
+        <div class="actions-row" style="flex-shrink: 0">
+          <button
+            v-if="!s.in_hub || s.duplicate_copies.length > 0"
+            class="btn btn-xs btn-success"
+            @click="adoptOne(s.id)"
+          >
+            纳管软连
+          </button>
+          <button v-if="s.in_hub" class="btn btn-xs btn-primary" @click="openLinkMatrix(s)">
+            软连
+          </button>
+          <button v-if="s.in_hub" class="btn btn-xs" @click="openDocEditor(s)">
+            编辑
+          </button>
+          <button v-if="s.in_hub" class="btn btn-xs btn-danger" @click="deleteHubSkill(s.id)">
             <Icon name="trash" :size="12" />
           </button>
         </div>
@@ -149,15 +242,46 @@
       </template>
     </Modal>
 
-    <!-- SKILL.md 实时编辑器 -->
+    <!-- 批量打包为场景套件弹窗 -->
+    <Modal :open="packOpen" :title="`将已选 ${selectedIds.length} 个 Skill 打包为场景套件`" width="500px" @close="packOpen = false">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">套件 ID</label>
+          <input v-model="packForm.id" class="input mono" placeholder="如 daily-skills" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">套件名称</label>
+          <input v-model="packForm.name" class="input" placeholder="如 日常核心 Skill 包" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">说明</label>
+        <input v-model="packForm.desc" class="input" placeholder="可选描述" />
+      </div>
+      <p class="faint" style="margin: 0; font-size: 12px">
+        提示：若选中项中含尚未纳管的本地副本，将自动先纳管到中央仓库并转为软连接。
+      </p>
+      <template #footer>
+        <button class="btn" @click="packOpen = false">取消</button>
+        <button class="btn btn-primary" @click="confirmPackPreset">确认生成场景套件</button>
+      </template>
+    </Modal>
+
+    <!-- SKILL.md 实时编辑器（支持 Ctrl+S 快捷保存） -->
     <Modal :open="docOpen" :title="`编辑中央 Skill：${docSkillId}/SKILL.md`" width="820px" @close="docOpen = false">
       <div class="faint" style="font-size: 11.5px; margin-bottom: 8px">
-        包含文件：{{ docFiles.join(" · ") || "SKILL.md" }}（保存后所有软连此 Skill 的 Agent 立即生效）
+        包含文件：{{ docFiles.join(" · ") || "SKILL.md" }}（按 <code>Ctrl+S</code> 保存，所有软连工具立即生效）
       </div>
-      <textarea v-model="docContent" class="textarea" rows="18" />
+      <textarea
+        v-model="docContent"
+        class="textarea"
+        rows="18"
+        @keydown.ctrl.s.prevent="saveDoc"
+        @keydown.meta.s.prevent="saveDoc"
+      />
       <template #footer>
         <button class="btn" @click="docOpen = false">关闭</button>
-        <button class="btn btn-primary" @click="saveDoc">保存 SKILL.md</button>
+        <button class="btn btn-primary" @click="saveDoc">保存 SKILL.md (Ctrl+S)</button>
       </template>
     </Modal>
 
@@ -204,11 +328,17 @@ import type { SkillInfo } from "../types";
 const hub = useHubStore();
 const search = ref("");
 const agentFilter = ref("");
-const filter = ref<"all" | "hub" | "dup">("all");
+const filter = ref<"all" | "hub" | "true_dup" | "dup">("all");
+const viewMode = ref<"card" | "list">("card");
 const adoptingAll = ref(false);
+const batchBusy = ref(false);
+const selectedIds = ref<string[]>([]);
 
 const hubCount = computed(() => hub.skills.filter((s) => s.in_hub).length);
-const duplicateCount = computed(
+const trueDupCount = computed(
+  () => hub.skills.filter((s) => s.duplicate_copies.length >= 2).length,
+);
+const unmanagedCount = computed(
   () => hub.skills.filter((s) => !s.in_hub || s.duplicate_copies.length > 0).length,
 );
 
@@ -218,6 +348,7 @@ const filteredSkills = computed(() => {
   return hub.skills
     .filter((s) => {
       if (filter.value === "hub") return s.in_hub;
+      if (filter.value === "true_dup") return s.duplicate_copies.length >= 2;
       if (filter.value === "dup") return !s.in_hub || s.duplicate_copies.length > 0;
       return true;
     })
@@ -232,6 +363,16 @@ const filteredSkills = computed(() => {
           s.description.toLowerCase().includes(q),
     );
 });
+
+function toggleSelect(id: string) {
+  const i = selectedIds.value.indexOf(id);
+  if (i >= 0) selectedIds.value.splice(i, 1);
+  else selectedIds.value.push(id);
+}
+
+function selectAllFiltered() {
+  selectedIds.value = filteredSkills.value.map((s) => s.id);
+}
 
 function depText(state: string) {
   const m: Record<string, string> = {
@@ -261,17 +402,76 @@ async function adoptOne(skillId: string) {
   }
 }
 
-async function adoptAll() {
+async function adoptCrossToolOnly() {
   adoptingAll.value = true;
   try {
-    const logs = await api.skillAdoptAllDuplicates();
+    const logs = await api.skillAdoptAllDuplicates(true);
     const ok = logs.filter((l) => l.status === "ok").length;
-    hub.notify(`全部副本纳管完成，共处理 ${ok} 项（已自动备份原目录）`, "success");
+    hub.notify(`已合并全部跨工具重复副本，共处理 ${ok} 项（已自动备份）`, "success");
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`合并失败：${String(e)}`, "error");
+  } finally {
+    adoptingAll.value = false;
+  }
+}
+
+async function batchAdoptSelected() {
+  if (selectedIds.value.length === 0) return;
+  batchBusy.value = true;
+  try {
+    const logs = await api.skillAdoptBatch([...selectedIds.value]);
+    const ok = logs.filter((l) => l.status === "ok").length;
+    selectedIds.value = [];
+    hub.notify(`批量纳管完成：执行 ${ok} 项软连接替换（原副本已自动备份）`, "success");
     await hub.refresh();
   } catch (e) {
     hub.notify(`批量纳管失败：${String(e)}`, "error");
   } finally {
-    adoptingAll.value = false;
+    batchBusy.value = false;
+  }
+}
+
+const packOpen = ref(false);
+const packForm = reactive({ id: "", name: "", desc: "" });
+
+function openPackPresetModal() {
+  packForm.id = `pack-${Date.now().toString().slice(-4)}`;
+  packForm.name = "自定义 Skill 场景包";
+  packForm.desc = `由 ${selectedIds.value.length} 个精选 Skill 打包生成`;
+  packOpen.value = true;
+}
+
+async function confirmPackPreset() {
+  if (!packForm.id.trim()) {
+    hub.notify("请填写套件 ID", "warn");
+    return;
+  }
+  try {
+    // 若有尚未纳管的项，先自动纳管为中央真源
+    const needAdopt = selectedIds.value.filter(
+      (id) => !hub.skills.find((s) => s.id === id)?.in_hub,
+    );
+    if (needAdopt.length > 0) {
+      await api.skillAdoptBatch(needAdopt);
+    }
+    await api.presetUpsert({
+      id: packForm.id.trim(),
+      name: packForm.name.trim() || packForm.id.trim(),
+      description: packForm.desc.trim(),
+      color: "#10b981",
+      mcp_ids: [],
+      skill_ids: [...selectedIds.value],
+      rule_id: null,
+      tags: [],
+      updated_at: "",
+    });
+    packOpen.value = false;
+    selectedIds.value = [];
+    hub.notify("场景套件已创建，可前往「场景能力套件」一键应用到任意工具", "success");
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`打包失败：${String(e)}`, "error");
   }
 }
 
@@ -390,6 +590,7 @@ async function saveMatrix(syncNow: boolean) {
         res.total_errors ? "warn" : "success",
       );
     } else {
+      hub.markPendingSync();
       hub.notify("软连接分配已保存", "success");
     }
     await hub.refresh();
@@ -406,17 +607,32 @@ async function saveMatrix(syncNow: boolean) {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+.batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-s);
+  background: var(--bg-active);
+  border: 1px solid rgba(91, 124, 255, 0.4);
 }
 .skill-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 12px;
 }
 .skill-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.skill-card.is-selected {
+  border-color: var(--accent);
+  background: var(--bg-active);
 }
 .sk-head {
   display: flex;
@@ -455,6 +671,32 @@ async function saveMatrix(syncNow: boolean) {
   flex-wrap: wrap;
   margin-top: auto;
   padding-top: 4px;
+}
+.list-table-wrap {
+  overflow: hidden;
+}
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.list-row:last-child {
+  border-bottom: none;
+}
+.list-row.is-selected {
+  background: var(--bg-active);
+}
+.lr-main {
+  flex: 1;
+  min-width: 0;
+}
+.lr-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .matrix-grid {
   display: grid;

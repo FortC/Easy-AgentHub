@@ -57,6 +57,7 @@ export const useHubStore = defineStore("hub", () => {
     update_channel: "stable",
     update_auto_check: true,
     minimize_to_tray: false,
+    instant_sync: false,
   });
 
   const state = ref<HubState>({
@@ -81,6 +82,7 @@ export const useHubStore = defineStore("hub", () => {
     mcp_count: 0,
     skill_hub_count: 0,
     duplicate_skill_count: 0,
+    true_duplicate_skill_count: 0,
     active_links_count: 0,
     broken_links_count: 0,
     cli_count: 0,
@@ -197,6 +199,22 @@ export const useHubStore = defineStore("hub", () => {
     }
   }
 
+  async function toggleInstantSync() {
+    const next = !settings.value.instant_sync;
+    settings.value = { ...settings.value, instant_sync: next };
+    try {
+      await api.saveSettings(settings.value);
+      notify(
+        next
+          ? "已开启「即时生效」：勾选 MCP/Skill 将立即写入配置并建立软连接"
+          : "已切换为「批量同步」：勾选后可统一预览并一键同步",
+        "info",
+      );
+    } catch {
+      /* 忽略 */
+    }
+  }
+
   async function saveSettings(next: AppSettings) {
     settings.value = await api.saveSettings(next);
     applyTheme(settings.value.theme);
@@ -268,6 +286,7 @@ export const useHubStore = defineStore("hub", () => {
     markPendingSync,
     refresh,
     toggleTheme,
+    toggleInstantSync,
     saveSettings,
     syncAll,
     jumpToAgent,

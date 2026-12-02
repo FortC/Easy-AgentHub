@@ -49,6 +49,24 @@ export const api = {
     invoke<SyncSummary>("agent_sync_one", { agentId }),
   agentReadRawConfig: (path: string) =>
     invoke<string>("agent_read_raw_config", { path }),
+  agentCloneFrom: (
+    sourceAgentId: string,
+    targetAgentId: string,
+    cloneMcps: boolean,
+    cloneSkills: boolean,
+    cloneRule: boolean,
+    syncNow: boolean,
+  ) =>
+    invoke<SyncSummary>("agent_clone_from", {
+      sourceAgentId,
+      targetAgentId,
+      cloneMcps,
+      cloneSkills,
+      cloneRule,
+      syncNow,
+    }),
+  agentImportUnmanagedMcps: (agentId: string) =>
+    invoke<number>("agent_import_unmanaged_mcps", { agentId }),
   hubSyncAll: () => invoke<SyncSummary>("hub_sync_all"),
 
   // MCP 仓库
@@ -71,8 +89,12 @@ export const api = {
       skillId,
       preferredAgentId: preferredAgentId ?? null,
     }),
-  skillAdoptAllDuplicates: () =>
-    invoke<SyncActionLog[]>("skill_adopt_all_duplicates"),
+  skillAdoptAllDuplicates: (onlyCrossTool = false) =>
+    invoke<SyncActionLog[]>("skill_adopt_all_duplicates", {
+      onlyCrossTool,
+    }),
+  skillAdoptBatch: (skillIds: string[]) =>
+    invoke<SyncActionLog[]>("skill_adopt_batch", { skillIds }),
   skillAssignMatrix: (skillId: string, agentIds: string[], syncNow: boolean) =>
     invoke<SyncSummary>("skill_assign_matrix", { skillId, agentIds, syncNow }),
   skillImportFolder: (sourceDir: string, customId?: string) =>

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo-master.png" alt="Easy-AgentHub Logo" width="112" />
+</p>
+
 # Easy-AgentHub
 
 > **AI Agent 能力统一控制中心** — 集中管理 MCP、Skills、CLI 工具、全局提示词规则与模型供应商档案，通过免提权 NTFS 联接 / 软连接与无损协议同步，一键分发至本机所有 AI 编程与对话工具，告别多份冗余副本与反复重复配置。

@@ -63,6 +63,17 @@
           </label>
         </div>
 
+        <div class="toggle-row" style="margin-bottom: 12px">
+          <div>
+            <div style="font-weight: 500">勾选即生效（即时同步模式）</div>
+            <div class="faint" style="font-size: 11.5px">在工具适配或双向矩阵中点击复选框后，立即自动备份并同步写入磁盘</div>
+          </div>
+          <label class="switch">
+            <input v-model="draft.instant_sync" type="checkbox" />
+            <span class="switch-track" />
+          </label>
+        </div>
+
         <div class="toggle-row" style="margin-bottom: 16px">
           <div>
             <div style="font-weight: 500">关闭主窗口时最小化到系统托盘</div>
@@ -80,11 +91,14 @@
       <!-- 右侧：关于与在线灰度增量更新 -->
       <div class="card">
         <div class="ab-head">
-          <div>
-            <div class="ab-name">Easy-AgentHub</div>
-            <p class="muted" style="margin: 3px 0 0; font-size: 12.5px">
-              AI Agent 能力统一控制中心：集中管理 MCP、Skills、CLI 与全局配置，一处维护、软连分发至所有 AI 工具。
-            </p>
+          <div style="display: flex; align-items: center; gap: 12px">
+            <img :src="appLogo" alt="Easy-AgentHub Logo" class="ab-logo-img" />
+            <div>
+              <div class="ab-name">Easy-AgentHub</div>
+              <p class="muted" style="margin: 3px 0 0; font-size: 12.5px">
+                AI Agent 能力统一控制中心：集中管理 MCP、Skills、CLI 与全局配置，一处维护、软连分发至所有 AI 工具。
+              </p>
+            </div>
           </div>
           <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
             <span class="pill pill-accent mono">v{{ version }}</span>
@@ -258,6 +272,7 @@ import type {
   UpdateStageSummary,
 } from "../types";
 import pkg from "../../package.json";
+import appLogo from "../assets/app-icon.png";
 
 const AUTHOR = "Caoyuhao";
 const EMAIL = "1245507952@qq.com";
@@ -411,6 +426,12 @@ onUnmounted(() => {
 .ab-name {
   font-size: 19px;
   font-weight: 700;
+}
+.ab-logo-img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 .upd-panel {
   margin: 14px 0;

@@ -30,6 +30,8 @@ pub struct AppSettings {
     pub update_channel: String, // "stable" | "beta"
     pub update_auto_check: bool,
     pub minimize_to_tray: bool,
+    #[serde(default)]
+    pub instant_sync: bool,
 }
 
 impl Default for AppSettings {
@@ -42,6 +44,7 @@ impl Default for AppSettings {
             update_channel: "stable".into(),
             update_auto_check: true,
             minimize_to_tray: false,
+            instant_sync: false,
         }
     }
 }
@@ -493,6 +496,8 @@ pub struct DashboardSnapshot {
     pub mcp_count: usize,
     pub skill_hub_count: usize,
     pub duplicate_skill_count: usize,
+    #[serde(default)]
+    pub true_duplicate_skill_count: usize,
     pub active_links_count: usize,
     pub broken_links_count: usize,
     pub cli_count: usize,

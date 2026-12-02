@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-02
+
+### Added
+- **Easy 系列统一视觉图标（`EH` 翠绿折纸风）**：通过 `easy-logo-generator` 生成高清透明主图标（`assets/logo-master.png`）、Windows 全尺寸 `icon.ico`（16–256px）及系统托盘图标，统一覆盖安装包、可执行文件、快捷方式、任务栏、窗口标题栏与关于页。
+- **3 步极速上手向导与一键初始化**：首次打开即在总览页提供 3 步交互指引与「一键导入 MCP 并去重跨工具 Skill」按钮；精准区分「跨工具重复副本（≥2 份）」与「单工具本地副本」，支持零负担仅合并真正重复项。
+- **「即时生效」开关与底部浮动待同步条**：在工具适配与双向矩阵中支持开启「即时生效」（勾选即自动备份并落盘/建立软连接）；批量模式下底部自动浮出待同步条并支持 `Ctrl+Shift+S` 一键同步。
+- **从其他工具一键克隆配置 & 本工具未纳管 MCP 一键入库**：新装 AI 工具 1 秒复制主力工具的 MCP、Skills 与规则分配；工具适配页支持一键将磁盘中未纳管的 MCP 收归中央仓库。
+- **Skills 批量多选工作流与紧凑列表视图**：新增「卡片 / 紧凑列表」双视图切换、「跨工具重复」专属筛选、批量勾选纳管及「选中 Skill 一键打包为场景套件」。
+
+### Changed
+- MCP 卡片新增内联启停开关，无需打开编辑弹窗即可切换状态。
+- 所有弹窗统一支持 `Esc` 快捷关闭，SKILL.md 与全局规则编辑器支持 `Ctrl+S` 快捷保存。
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

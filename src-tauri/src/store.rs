@@ -180,6 +180,10 @@ pub fn build_dashboard_snapshot(root: &Path, state: &HubState) -> DashboardSnaps
         .iter()
         .filter(|s| s.duplicate_copies.len() >= 2 || (!s.in_hub && !s.duplicate_copies.is_empty()))
         .count();
+    let true_duplicate_skill_count = skills
+        .iter()
+        .filter(|s| s.duplicate_copies.len() >= 2)
+        .count();
     let active_links_count: usize = skills
         .iter()
         .map(|s| {
@@ -201,6 +205,7 @@ pub fn build_dashboard_snapshot(root: &Path, state: &HubState) -> DashboardSnaps
         mcp_count: state.mcps.len(),
         skill_hub_count,
         duplicate_skill_count,
+        true_duplicate_skill_count,
         active_links_count,
         broken_links_count,
         cli_count: state.cli_tools.len(),

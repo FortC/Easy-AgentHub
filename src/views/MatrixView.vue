@@ -16,6 +16,14 @@
             Skills 软连矩阵 ({{ hubSkills.length }})
           </button>
         </div>
+        <label class="instant-pill" title="开启后点击网格内任意方块立即写入磁盘 / 建立软连接">
+          <input
+            type="checkbox"
+            :checked="hub.settings.instant_sync"
+            @change="hub.toggleInstantSync()"
+          />
+          <span>即时生效</span>
+        </label>
         <button class="btn btn-sm" @click="onlyInstalled = !onlyInstalled">
           {{ onlyInstalled ? "仅已检测工具" : "显示全部工具" }}
         </button>
@@ -211,7 +219,17 @@ async function toggleCell(rowId: string, agentId: string) {
     else p.assigned_skills.push(rowId);
   }
   await api.agentUpsert(p);
-  hub.markPendingSync();
+  if (hub.settings.instant_sync) {
+    try {
+      const res = await api.agentSyncOne(agentId);
+      hub.lastSyncSummary = res;
+      hub.notify(`${p.name} 已即时生效`, res.total_errors ? "warn" : "success");
+    } catch (e) {
+      hub.notify(`即时同步失败：${String(e)}`, "error");
+    }
+  } else {
+    hub.markPendingSync();
+  }
   await hub.refresh();
 }
 
@@ -223,12 +241,17 @@ async function toggleRowAll(rowId: string) {
       : c.profile.assigned_skills.includes(rowId),
   );
   const nextIds = allChecked ? [] : colIds;
+  const syncNow = hub.settings.instant_sync;
   if (mode.value === "mcp") {
-    await api.mcpAssignMatrix(rowId, nextIds, false);
+    await api.mcpAssignMatrix(rowId, nextIds, syncNow);
   } else {
-    await api.skillAssignMatrix(rowId, nextIds, false);
+    await api.skillAssignMatrix(rowId, nextIds, syncNow);
   }
-  hub.markPendingSync();
+  if (syncNow) {
+    hub.notify(`已即时更新「${rowId}」到全部工具`, "success");
+  } else {
+    hub.markPendingSync();
+  }
   await hub.refresh();
 }
 
@@ -387,5 +410,18 @@ thead .sticky-col {
 .cell-dot.is-off {
   border: 1.5px solid var(--border);
   background: transparent;
+}
+.instant-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
 }
 </style>
