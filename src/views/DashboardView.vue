@@ -94,6 +94,38 @@
       </div>
     </div>
 
+    <!-- v0.2 高级工作流快捷入口 -->
+    <div class="quick-strip">
+      <button class="qs-item" @click="hub.activeTab = 'matrix'">
+        <Icon name="grid" :size="15" />
+        <div>
+          <strong>双向分发矩阵</strong>
+          <span>一屏网格勾选全部工具</span>
+        </div>
+      </button>
+      <button class="qs-item" @click="hub.activeTab = 'presets'">
+        <Icon name="layers" :size="15" />
+        <div>
+          <strong>场景能力套件 ({{ hub.dashboard.presets_count }})</strong>
+          <span>按场景切换，防止 Token 膨胀</span>
+        </div>
+      </button>
+      <button class="qs-item" @click="hub.activeTab = 'projects'">
+        <Icon name="folder" :size="15" />
+        <div>
+          <strong>项目级挂载 ({{ hub.dashboard.project_mounts_count }})</strong>
+          <span>仓库专属 .mcp.json 与软连</span>
+        </div>
+      </button>
+      <button class="qs-item" @click="hub.activeTab = 'global'">
+        <Icon name="cloud" :size="15" />
+        <div>
+          <strong>脱敏 Git 云同步</strong>
+          <span>自动屏蔽密钥，跨机秒恢复</span>
+        </div>
+      </button>
+    </div>
+
     <!-- 本机已检测 AI 工具矩阵 -->
     <div class="section-head">
       <div>
@@ -458,6 +490,38 @@ async function syncOne(id: string, name: string) {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+}
+.quick-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.qs-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-fast), background var(--dur-fast);
+}
+.qs-item:hover {
+  border-color: var(--accent);
+  background: var(--bg-active);
+}
+.qs-item strong {
+  display: block;
+  font-size: 12.5px;
+}
+.qs-item span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-3);
 }
 .agent-grid {
   display: grid;

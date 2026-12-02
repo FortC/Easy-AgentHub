@@ -159,6 +159,48 @@ export interface ProviderProfile {
   notes: string;
 }
 
+export interface CapabilityPreset {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  mcp_ids: string[];
+  skill_ids: string[];
+  rule_id: string | null;
+  tags: string[];
+  updated_at: string;
+}
+
+export interface ProjectMount {
+  id: string;
+  name: string;
+  project_dir: string;
+  mcp_ids: string[];
+  skill_ids: string[];
+  skill_targets: string[];
+  write_mcp_json: boolean;
+  preset_id: string | null;
+  last_mounted_at: string | null;
+}
+
+export interface ProjectMountStatus {
+  mount: ProjectMount;
+  dir_exists: boolean;
+  mcp_json_exists: boolean;
+  linked_skills_count: number;
+  broken_links_count: number;
+}
+
+export interface GitSyncStatus {
+  git_available: boolean;
+  is_repo: boolean;
+  remote_url: string | null;
+  branch: string | null;
+  dirty_files: number;
+  last_commit: string | null;
+  sanitized_manifest_exists: boolean;
+}
+
 export interface HubState {
   schema_version: number;
   agents: AgentProfile[];
@@ -166,6 +208,8 @@ export interface HubState {
   cli_tools: CliToolEntry[];
   rules: RuleProfile[];
   providers: ProviderProfile[];
+  presets: CapabilityPreset[];
+  project_mounts: ProjectMount[];
   active_provider_id: string | null;
   last_sync_at: string | null;
 }
@@ -259,6 +303,8 @@ export interface DashboardSnapshot {
   cli_count: number;
   rules_count: number;
   providers_count: number;
+  presets_count: number;
+  project_mounts_count: number;
   backup_count: number;
   last_sync_at: string | null;
 }
@@ -269,6 +315,7 @@ export interface BootstrapPayload {
   dashboard: DashboardSnapshot;
   agents_runtime: AgentRuntimeStatus[];
   skills: SkillInfo[];
+  project_mounts_runtime: ProjectMountStatus[];
   mcp_templates: McpEntry[];
 }
 

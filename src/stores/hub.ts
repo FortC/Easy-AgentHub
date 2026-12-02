@@ -7,6 +7,7 @@ import type {
   DashboardSnapshot,
   HubState,
   McpEntry,
+  ProjectMountStatus,
   SkillInfo,
   SyncSummary,
   UpdateCheckResult,
@@ -14,9 +15,12 @@ import type {
 
 export type NavTab =
   | "dashboard"
+  | "matrix"
   | "agents"
   | "mcps"
   | "skills"
+  | "presets"
+  | "projects"
   | "clis"
   | "global"
   | "doctor"
@@ -28,11 +32,22 @@ export interface ToastItem {
   type: "info" | "success" | "warn" | "error";
 }
 
+export interface ConfirmState {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmText: string;
+  danger: boolean;
+  resolve: ((ok: boolean) => void) | null;
+}
+
 export const useHubStore = defineStore("hub", () => {
   const activeTab = ref<NavTab>("dashboard");
   const selectedAgentId = ref<string | null>(null);
   const loading = ref(false);
   const syncing = ref(false);
+  const hasPendingSync = ref(false);
+  const paletteOpen = ref(false);
 
   const settings = ref<AppSettings>({
     theme: "dark",
@@ -45,12 +60,14 @@ export const useHubStore = defineStore("hub", () => {
   });
 
   const state = ref<HubState>({
-    schema_version: 1,
+    schema_version: 2,
     agents: [],
     mcps: [],
     cli_tools: [],
     rules: [],
     providers: [],
+    presets: [],
+    project_mounts: [],
     active_provider_id: null,
     last_sync_at: null,
   });
@@ -69,18 +86,59 @@ export const useHubStore = defineStore("hub", () => {
     cli_count: 0,
     rules_count: 0,
     providers_count: 0,
+    presets_count: 0,
+    project_mounts_count: 0,
     backup_count: 0,
     last_sync_at: null,
   });
 
   const agentsRuntime = ref<AgentRuntimeStatus[]>([]);
   const skills = ref<SkillInfo[]>([]);
+  const projectMountsRuntime = ref<ProjectMountStatus[]>([]);
   const mcpTemplates = ref<McpEntry[]>([]);
   const latestUpdate = ref<UpdateCheckResult | null>(null);
   const lastSyncSummary = ref<SyncSummary | null>(null);
 
   const toasts = ref<ToastItem[]>([]);
   let toastSeq = 1;
+
+  const confirmState = ref<ConfirmState>({
+    open: false,
+    title: "",
+    message: "",
+    confirmText: "确定",
+    danger: false,
+    resolve: null,
+  });
+
+  function confirm(
+    message: string,
+    opts?: { title?: string; confirmText?: string; danger?: boolean },
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
+      confirmState.value = {
+        open: true,
+        title: opts?.title ?? "请确认操作",
+        message,
+        confirmText: opts?.confirmText ?? "确定",
+        danger: opts?.danger ?? false,
+        resolve,
+      };
+    });
+  }
+
+  function finishConfirm(ok: boolean) {
+    const fn = confirmState.value.resolve;
+    confirmState.value = {
+      open: false,
+      title: "",
+      message: "",
+      confirmText: "确定",
+      danger: false,
+      resolve: null,
+    };
+    fn?.(ok);
+  }
 
   function notify(
     message: string,
@@ -91,6 +149,10 @@ export const useHubStore = defineStore("hub", () => {
     setTimeout(() => {
       toasts.value = toasts.value.filter((t) => t.id !== id);
     }, 3800);
+  }
+
+  function markPendingSync() {
+    hasPendingSync.value = true;
   }
 
   function applyTheme(theme: string) {
@@ -109,6 +171,7 @@ export const useHubStore = defineStore("hub", () => {
       dashboard.value = data.dashboard;
       agentsRuntime.value = data.agents_runtime;
       skills.value = data.skills;
+      projectMountsRuntime.value = data.project_mounts_runtime;
       mcpTemplates.value = data.mcp_templates;
       applyTheme(data.settings.theme);
 
@@ -147,6 +210,7 @@ export const useHubStore = defineStore("hub", () => {
     try {
       const res = await api.hubSyncAll();
       lastSyncSummary.value = res;
+      hasPendingSync.value = false;
       if (res.total_errors > 0) {
         notify(
           `同步完成：成功 ${res.total_ok} 项，失败 ${res.total_errors} 项`,
@@ -176,7 +240,7 @@ export const useHubStore = defineStore("hub", () => {
       const res = await api.updaterCheck(settings.value.update_channel);
       latestUpdate.value = res;
     } catch {
-      /* 启动静默检查失败不打扰用户 */
+      /* 静默检查失败不打扰用户 */
     }
   }
 
@@ -185,16 +249,23 @@ export const useHubStore = defineStore("hub", () => {
     selectedAgentId,
     loading,
     syncing,
+    hasPendingSync,
+    paletteOpen,
     settings,
     state,
     dashboard,
     agentsRuntime,
     skills,
+    projectMountsRuntime,
     mcpTemplates,
     latestUpdate,
     lastSyncSummary,
     toasts,
+    confirmState,
+    confirm,
+    finishConfirm,
     notify,
+    markPendingSync,
     refresh,
     toggleTheme,
     saveSettings,

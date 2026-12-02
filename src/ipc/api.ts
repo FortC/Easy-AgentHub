@@ -5,13 +5,16 @@ import type {
   AppSettings,
   BackupRecord,
   BootstrapPayload,
+  CapabilityPreset,
   CliToolEntry,
   ConfigDiffPreview,
   DiscoveredCli,
   DiscoveryReport,
   DoctorIssue,
+  GitSyncStatus,
   McpEntry,
   McpProbeResult,
+  ProjectMount,
   ProviderProfile,
   RuleProfile,
   SyncActionLog,
@@ -129,6 +132,57 @@ export const api = {
   updaterApplyAndRestart: () => invoke<void>("updater_apply_and_restart"),
   onUpdaterProgress: (cb: (p: UpdaterProgress) => void): Promise<UnlistenFn> =>
     listen<UpdaterProgress>("updater-progress", (ev) => cb(ev.payload)),
+
+  // 场景能力套件 (Presets)
+  presetUpsert: (preset: CapabilityPreset) =>
+    invoke<CapabilityPreset>("preset_upsert", { preset }),
+  presetDelete: (presetId: string) =>
+    invoke<void>("preset_delete", { presetId }),
+  presetSnapshotAgent: (
+    agentId: string,
+    presetId: string,
+    name: string,
+    description: string,
+  ) =>
+    invoke<CapabilityPreset>("preset_snapshot_agent", {
+      agentId,
+      presetId,
+      name,
+      description,
+    }),
+  presetApply: (
+    presetId: string,
+    agentIds: string[],
+    replaceMode: boolean,
+    syncNow: boolean,
+  ) =>
+    invoke<SyncSummary>("preset_apply", {
+      presetId,
+      agentIds,
+      replaceMode,
+      syncNow,
+    }),
+
+  // 项目级能力挂载 (Project Mounts)
+  projectMountUpsert: (mount: ProjectMount) =>
+    invoke<ProjectMount>("project_mount_upsert", { mount }),
+  projectMountDelete: (mountId: string, cleanLinks: boolean) =>
+    invoke<number>("project_mount_delete", { mountId, cleanLinks }),
+  projectMountSync: (mountId: string) =>
+    invoke<SyncSummary>("project_mount_sync", { mountId }),
+  projectMountUnmount: (mountId: string) =>
+    invoke<number>("project_mount_unmount", { mountId }),
+
+  // 脱敏导入导出 & Git 云同步
+  cloudExportSanitized: () => invoke<string>("cloud_export_sanitized"),
+  cloudImportBundle: (rawJson: string) =>
+    invoke<string>("cloud_import_bundle", { rawJson }),
+  cloudGitStatus: () => invoke<GitSyncStatus>("cloud_git_status"),
+  cloudGitInit: (remoteUrl?: string) =>
+    invoke<string>("cloud_git_init", { remoteUrl: remoteUrl ?? null }),
+  cloudGitPush: (commitMsg?: string) =>
+    invoke<string>("cloud_git_push", { commitMsg: commitMsg ?? null }),
+  cloudGitPull: () => invoke<string>("cloud_git_pull"),
 };
 
 export function formatBytes(bytes: number): string {

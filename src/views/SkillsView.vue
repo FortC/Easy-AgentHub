@@ -27,12 +27,20 @@
     </div>
 
     <div class="filter-bar">
-      <input
-        v-model="search"
-        class="input"
-        style="max-width: 300px"
-        placeholder="搜索 Skill 名称或描述…"
-      />
+      <div class="actions-row">
+        <input
+          v-model="search"
+          class="input"
+          style="width: 260px"
+          placeholder="搜索 Skill 名称或描述…"
+        />
+        <select v-model="agentFilter" class="select" style="width: 200px">
+          <option value="">全部 AI 工具来源</option>
+          <option v-for="a in hub.agentsRuntime.filter((x) => x.installed)" :key="a.profile.id" :value="a.profile.id">
+            仅看 {{ a.profile.name }}
+          </option>
+        </select>
+      </div>
       <div class="seg-tabs">
         <button class="seg-tab" :class="{ active: filter === 'all' }" @click="filter = 'all'">
           全部 ({{ hub.skills.length }})
@@ -195,6 +203,7 @@ import type { SkillInfo } from "../types";
 
 const hub = useHubStore();
 const search = ref("");
+const agentFilter = ref("");
 const filter = ref<"all" | "hub" | "dup">("all");
 const adoptingAll = ref(false);
 
@@ -205,12 +214,16 @@ const duplicateCount = computed(
 
 const filteredSkills = computed(() => {
   const q = search.value.trim().toLowerCase();
+  const af = agentFilter.value;
   return hub.skills
     .filter((s) => {
       if (filter.value === "hub") return s.in_hub;
       if (filter.value === "dup") return !s.in_hub || s.duplicate_copies.length > 0;
       return true;
     })
+    .filter((s) =>
+      !af ? true : s.deployments.some((d) => d.agent_id === af),
+    )
     .filter((s) =>
       !q
         ? true
@@ -323,6 +336,11 @@ async function saveDoc() {
 }
 
 async function deleteHubSkill(id: string) {
+  const ok = await hub.confirm(
+    `确定从中央仓库删除 Skill「${id}」？\n将同步移除所有工具中指向该 Skill 的软连接，中央真源目录将被删除且不可撤销。`,
+    { title: "删除中央 Skill", confirmText: "确认删除", danger: true },
+  );
+  if (!ok) return;
   try {
     await api.skillDeleteFromHub(id);
     hub.notify(`已删除中央 Skill「${id}」并清理关联软连接`, "info");

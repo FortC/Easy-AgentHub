@@ -14,6 +14,9 @@
         <button class="seg-tab" :class="{ active: tab === 'providers' }" @click="tab = 'providers'">
           模型供应商 ({{ hub.state.providers.length }})
         </button>
+        <button class="seg-tab" :class="{ active: tab === 'cloud' }" @click="loadCloudTab">
+          脱敏与云同步
+        </button>
         <button class="seg-tab" :class="{ active: tab === 'backups' }" @click="loadBackupsTab">
           快照备份 ({{ backups.length }})
         </button>
@@ -136,7 +139,93 @@
       </div>
     </div>
 
-    <!-- Tab 3: 快照备份与回滚 -->
+    <!-- Tab 3: 脱敏导入导出与 Git 云同步 -->
+    <div v-if="tab === 'cloud'" class="cloud-grid">
+      <div class="card">
+        <div class="pc-head" style="margin-bottom: 10px">
+          <div style="display: flex; align-items: center; gap: 7px">
+            <Icon name="cloud" :size="16" />
+            <strong>中央仓库安全 Git 云同步</strong>
+          </div>
+          <span class="pill" :class="gitStatus?.is_repo ? 'pill-emerald' : ''">
+            {{ gitStatus?.is_repo ? `Git 已初始化 (${gitStatus.branch || "main"})` : "尚未初始化" }}
+          </span>
+        </div>
+        <p class="muted" style="margin: 0 0 12px; font-size: 12.5px">
+          自动生成严格 <code>.gitignore</code>，仅同步 <code>skills/</code>、<code>rules/</code> 与脱敏清单 <code>hub.sanitized.json</code>，严禁提交任何明文 API Key、Token 或备份目录。
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">私有 Git 远端仓库地址（GitHub / Gitee / GitLab）</label>
+          <input
+            v-model="gitRemoteInput"
+            class="input mono"
+            placeholder="https://github.com/your-name/my-agenthub-sync.git"
+          />
+        </div>
+
+        <div v-if="gitStatus?.is_repo" class="git-info-box">
+          <div>最近提交：<span class="mono">{{ gitStatus.last_commit || "尚无提交" }}</span></div>
+          <div>待提交变更：<strong>{{ gitStatus.dirty_files }}</strong> 个文件</div>
+        </div>
+
+        <div class="actions-row" style="margin-top: 12px">
+          <button class="btn btn-sm" @click="initGitRepo">
+            {{ gitStatus?.is_repo ? "更新安全 .gitignore / 远端" : "初始化安全 Git 仓库" }}
+          </button>
+          <button
+            v-if="gitStatus?.is_repo"
+            class="btn btn-sm btn-primary"
+            :disabled="gitBusy"
+            @click="pushGit"
+          >
+            <Icon name="zap" :size="13" /> {{ gitBusy ? "同步中…" : "生成脱敏快照并推送" }}
+          </button>
+          <button
+            v-if="gitStatus?.is_repo && gitStatus.remote_url"
+            class="btn btn-sm"
+            :disabled="gitBusy"
+            @click="pullGit"
+          >
+            <Icon name="download" :size="13" /> 拉取并合并
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="pc-head" style="margin-bottom: 10px">
+          <strong>脱敏配置包导出 / 跨机合并导入</strong>
+          <div class="actions-row">
+            <button class="btn btn-xs" @click="doExportSanitized">生成脱敏 JSON</button>
+            <button
+              v-if="bundleText"
+              class="btn btn-xs"
+              @click="copyBundle"
+            >
+              <Icon name="copy" :size="12" /> 复制
+            </button>
+            <button
+              class="btn btn-xs btn-primary"
+              :disabled="!bundleText.trim()"
+              @click="doImportBundle"
+            >
+              合并导入到本机
+            </button>
+          </div>
+        </div>
+        <p class="muted" style="margin: 0 0 8px; font-size: 12px">
+          导出时所有 <code>KEY/TOKEN/SECRET/AUTH</code> 自动替换为 <code>${ENV_VAR}</code> 占位符；导入时自动保留本机已填写的真实密钥不被占位符覆盖。
+        </p>
+        <textarea
+          v-model="bundleText"
+          class="textarea"
+          rows="11"
+          placeholder="点击右上角「生成脱敏 JSON」预览可分享/备份的配置包，或将另一台电脑导出的 JSON 粘贴至此点击「合并导入到本机」…"
+        />
+      </div>
+    </div>
+
+    <!-- Tab 4: 快照备份与回滚 -->
     <div v-if="tab === 'backups'">
       <div class="actions-row" style="justify-content: space-between; margin-bottom: 12px">
         <span class="muted" style="font-size: 12.5px">
@@ -247,10 +336,10 @@ import Icon from "../components/Icon.vue";
 import Modal from "../components/Modal.vue";
 import { api, formatBytes } from "../ipc/api";
 import { useHubStore } from "../stores/hub";
-import type { BackupRecord, ProviderProfile, RuleProfile } from "../types";
+import type { BackupRecord, GitSyncStatus, ProviderProfile, RuleProfile } from "../types";
 
 const hub = useHubStore();
-const tab = ref<"rules" | "providers" | "backups">("rules");
+const tab = ref<"rules" | "providers" | "cloud" | "backups">("rules");
 
 // ---- 全局规则 ----
 const selectedRuleId = ref<string | null>(null);
@@ -332,6 +421,12 @@ async function saveAndApplyRule() {
 }
 
 async function deleteRule(id: string) {
+  const ok = await hub.confirm("确定删除此全局规则档案？操作将移除中央规则文件。", {
+    title: "删除全局规则",
+    confirmText: "确认删除",
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await api.ruleDelete(id);
     hub.notify("已删除规则档案", "info");
@@ -395,6 +490,12 @@ async function saveProvider() {
 }
 
 async function deleteProvider(id: string) {
+  const ok = await hub.confirm("确定删除该大模型供应商档案？", {
+    title: "删除供应商档案",
+    confirmText: "确认删除",
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await api.providerDelete(id);
     hub.notify("已删除供应商档案", "info");
@@ -432,6 +533,99 @@ async function confirmApplyProvider() {
   }
 }
 
+// ---- 脱敏导出与 Git 云同步 ----
+const gitStatus = ref<GitSyncStatus | null>(null);
+const gitRemoteInput = ref("");
+const gitBusy = ref(false);
+const bundleText = ref("");
+
+async function refreshGitStatus() {
+  try {
+    gitStatus.value = await api.cloudGitStatus();
+    if (gitStatus.value.remote_url && !gitRemoteInput.value) {
+      gitRemoteInput.value = gitStatus.value.remote_url;
+    }
+  } catch {
+    /* 忽略 */
+  }
+}
+
+async function loadCloudTab() {
+  tab.value = "cloud";
+  await refreshGitStatus();
+}
+
+async function initGitRepo() {
+  try {
+    const msg = await api.cloudGitInit(gitRemoteInput.value.trim() || undefined);
+    hub.notify(msg, "success");
+    await refreshGitStatus();
+  } catch (e) {
+    hub.notify(`初始化失败：${String(e)}`, "error");
+  }
+}
+
+async function pushGit() {
+  gitBusy.value = true;
+  try {
+    const msg = await api.cloudGitPush();
+    hub.notify(msg, "success");
+    await refreshGitStatus();
+  } catch (e) {
+    hub.notify(`推送失败：${String(e)}`, "error");
+  } finally {
+    gitBusy.value = false;
+  }
+}
+
+async function pullGit() {
+  gitBusy.value = true;
+  try {
+    const msg = await api.cloudGitPull();
+    hub.notify(msg, "success");
+    await hub.refresh();
+    await refreshGitStatus();
+  } catch (e) {
+    hub.notify(`拉取失败：${String(e)}`, "error");
+  } finally {
+    gitBusy.value = false;
+  }
+}
+
+async function doExportSanitized() {
+  try {
+    bundleText.value = await api.cloudExportSanitized();
+    hub.notify("已生成脱敏配置包并刷新 hub.sanitized.json", "success");
+    await refreshGitStatus();
+  } catch (e) {
+    hub.notify(`导出失败：${String(e)}`, "error");
+  }
+}
+
+async function copyBundle() {
+  try {
+    await navigator.clipboard.writeText(bundleText.value);
+    hub.notify("已复制脱敏 JSON 到剪贴板", "success");
+  } catch {
+    /* 忽略 */
+  }
+}
+
+async function doImportBundle() {
+  const ok = await hub.confirm(
+    "将把配置包中的 MCP、场景套件、CLI 与工具分配合并到本机中央仓库（本机真实 API Key 不会被占位符覆盖），确定继续？",
+    { title: "合并导入配置包", confirmText: "确认导入" },
+  );
+  if (!ok) return;
+  try {
+    const msg = await api.cloudImportBundle(bundleText.value);
+    hub.notify(msg, "success");
+    await hub.refresh();
+  } catch (e) {
+    hub.notify(`导入失败：${String(e)}`, "error");
+  }
+}
+
 // ---- 备份快照 ----
 const backups = ref<BackupRecord[]>([]);
 
@@ -449,6 +643,11 @@ async function loadBackupsTab() {
 }
 
 async function restoreOne(id: string) {
+  const ok = await hub.confirm(
+    "将使用此历史快照覆盖对应目标路径的当前配置文件，确定立即还原？",
+    { title: "还原历史快照", confirmText: "确认还原" },
+  );
+  if (!ok) return;
   try {
     const msg = await api.backupRestore(id);
     hub.notify(msg, "success");
@@ -547,5 +746,21 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
+}
+.cloud-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.git-info-box {
+  padding: 9px 11px;
+  border-radius: var(--radius-s);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 </style>

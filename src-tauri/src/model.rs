@@ -294,6 +294,71 @@ pub struct ProviderProfile {
     pub notes: String,
 }
 
+/// 场景能力套件（Preset）：打包一组 MCP + Skills + 全局规则，解决上下文 Token 膨胀问题
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CapabilityPreset {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub color: String,
+    #[serde(default)]
+    pub mcp_ids: Vec<String>,
+    #[serde(default)]
+    pub skill_ids: Vec<String>,
+    pub rule_id: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+/// 项目级能力挂载（不污染全局配置，按代码仓库按需软连 Skills + 写入项目 .mcp.json）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMount {
+    pub id: String,
+    pub name: String,
+    pub project_dir: String,
+    #[serde(default)]
+    pub mcp_ids: Vec<String>,
+    #[serde(default)]
+    pub skill_ids: Vec<String>,
+    #[serde(default = "default_project_skill_targets")]
+    pub skill_targets: Vec<String>,
+    #[serde(default = "default_true")]
+    pub write_mcp_json: bool,
+    pub preset_id: Option<String>,
+    pub last_mounted_at: Option<String>,
+}
+
+fn default_project_skill_targets() -> Vec<String> {
+    vec![
+        ".claude/skills".into(),
+        ".codex/skills".into(),
+        ".gemini/skills".into(),
+    ]
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMountStatus {
+    pub mount: ProjectMount,
+    pub dir_exists: bool,
+    pub mcp_json_exists: bool,
+    pub linked_skills_count: usize,
+    pub broken_links_count: usize,
+}
+
+/// 中央仓库脱敏 Git 云同步状态
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitSyncStatus {
+    pub git_available: bool,
+    pub is_repo: bool,
+    pub remote_url: Option<String>,
+    pub branch: Option<String>,
+    pub dirty_files: usize,
+    pub last_commit: Option<String>,
+    pub sanitized_manifest_exists: bool,
+}
+
 /// 中央仓库持久化模型（~/.easy-agenthub/hub.json）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -304,6 +369,10 @@ pub struct HubState {
     pub cli_tools: Vec<CliToolEntry>,
     pub rules: Vec<RuleProfile>,
     pub providers: Vec<ProviderProfile>,
+    #[serde(default)]
+    pub presets: Vec<CapabilityPreset>,
+    #[serde(default)]
+    pub project_mounts: Vec<ProjectMount>,
     pub active_provider_id: Option<String>,
     pub last_sync_at: Option<String>,
 }
@@ -311,12 +380,14 @@ pub struct HubState {
 impl Default for HubState {
     fn default() -> Self {
         Self {
-            schema_version: 1,
+            schema_version: 2,
             agents: Vec::new(),
             mcps: Vec::new(),
             cli_tools: Vec::new(),
             rules: Vec::new(),
             providers: Vec::new(),
+            presets: Vec::new(),
+            project_mounts: Vec::new(),
             active_provider_id: None,
             last_sync_at: None,
         }
@@ -427,6 +498,8 @@ pub struct DashboardSnapshot {
     pub cli_count: usize,
     pub rules_count: usize,
     pub providers_count: usize,
+    pub presets_count: usize,
+    pub project_mounts_count: usize,
     pub backup_count: usize,
     pub last_sync_at: Option<String>,
 }

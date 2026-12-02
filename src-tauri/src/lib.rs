@@ -5,13 +5,16 @@ pub mod global_hub;
 pub mod link_engine;
 pub mod model;
 pub mod paths;
+pub mod presets_hub;
+pub mod project_hub;
 pub mod registry;
 pub mod skills_hub;
 pub mod store;
+pub mod sync_cloud;
 pub mod tray;
 pub mod updater;
 
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -26,6 +29,15 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let settings = store::load_settings();
+                if settings.minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .setup(|app| {
             let _ = tray::setup_tray(app.handle());
             Ok(())
@@ -72,6 +84,20 @@ pub fn run() {
             commands::doctor_clean_broken_links,
             commands::os_open_path,
             commands::os_open_url,
+            commands::preset_upsert,
+            commands::preset_delete,
+            commands::preset_snapshot_agent,
+            commands::preset_apply,
+            commands::project_mount_upsert,
+            commands::project_mount_delete,
+            commands::project_mount_sync,
+            commands::project_mount_unmount,
+            commands::cloud_export_sanitized,
+            commands::cloud_import_bundle,
+            commands::cloud_git_status,
+            commands::cloud_git_init,
+            commands::cloud_git_push,
+            commands::cloud_git_pull,
             updater::updater_info,
             updater::updater_check,
             updater::updater_download,

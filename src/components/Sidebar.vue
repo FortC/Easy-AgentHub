@@ -74,6 +74,11 @@ const mainItems = computed<NavItem[]>(() => [
     icon: "dashboard",
   },
   {
+    id: "matrix",
+    label: "双向分发矩阵",
+    icon: "grid",
+  },
+  {
     id: "agents",
     label: "AI 工具适配",
     icon: "bot",
@@ -99,6 +104,23 @@ const mainItems = computed<NavItem[]>(() => [
     badgeClass: hub.dashboard.duplicate_skill_count > 0 ? "b-amber" : "b-violet",
   },
   {
+    id: "presets",
+    label: "场景能力套件",
+    icon: "layers",
+    badge: hub.dashboard.presets_count > 0 ? String(hub.dashboard.presets_count) : undefined,
+    badgeClass: "b-accent",
+  },
+  {
+    id: "projects",
+    label: "项目级挂载",
+    icon: "folder",
+    badge:
+      hub.dashboard.project_mounts_count > 0
+        ? String(hub.dashboard.project_mounts_count)
+        : undefined,
+    badgeClass: "b-cyan",
+  },
+  {
     id: "clis",
     label: "CLI 工具箱",
     icon: "terminal",
@@ -110,7 +132,7 @@ const mainItems = computed<NavItem[]>(() => [
 const sysItems = computed<NavItem[]>(() => [
   {
     id: "global",
-    label: "全局配置与备份",
+    label: "全局配置与云同步",
     icon: "sliders",
   },
   {

@@ -78,6 +78,14 @@
         </div>
         <div class="actions-row">
           <button
+            v-if="selected.mcp_config_resolved && selected.mcp_config_exists"
+            class="btn btn-sm"
+            title="只读查看磁盘上的原始 JSON / TOML 配置文件"
+            @click="openRawConfig"
+          >
+            <Icon name="code" :size="13" /> 查看原始配置
+          </button>
+          <button
             v-if="selected.profile.mcp_config_path"
             class="btn btn-sm"
             @click="openDiffPreview"
@@ -340,6 +348,32 @@
       @confirm="confirmSyncAfterDiff"
     />
 
+    <!-- 原始配置文件查看器 -->
+    <Modal
+      :open="rawOpen"
+      :title="`原始配置文件：${selected?.profile.name || ''}`"
+      width="780px"
+      @close="rawOpen = false"
+    >
+      <div class="faint mono" style="font-size: 11.5px; margin-bottom: 8px">
+        {{ selected?.mcp_config_resolved }}
+      </div>
+      <pre class="raw-code selectable">{{ rawContent || "（文件为空）" }}</pre>
+      <template #footer>
+        <button class="btn" @click="copyRaw">
+          <Icon name="copy" :size="13" /> 复制全文
+        </button>
+        <button
+          v-if="selected?.mcp_config_resolved"
+          class="btn"
+          @click="api.openPath(selected.mcp_config_resolved)"
+        >
+          <Icon name="folder" :size="13" /> 在资源管理器中打开
+        </button>
+        <button class="btn btn-primary" @click="rawOpen = false">关闭</button>
+      </template>
+    </Modal>
+
     <!-- 新增自定义 AI 工具弹窗 -->
     <Modal :open="newAgentOpen" title="新增自定义 AI 工具适配器" @close="newAgentOpen = false">
       <div class="form-row">
@@ -403,6 +437,8 @@ const subTab = ref<"mcp" | "skills" | "rules" | "paths">("mcp");
 const syncingOne = ref(false);
 const diffOpen = ref(false);
 const diffPreview = ref<ConfigDiffPreview | null>(null);
+const rawOpen = ref(false);
+const rawContent = ref("");
 const chosenProviderId = ref("");
 
 const installedCount = computed(() => hub.agentsRuntime.filter((a) => a.installed).length);
@@ -488,6 +524,7 @@ function linkBadgeClass(state: string) {
 
 async function persistAgent(next: AgentProfile) {
   await api.agentUpsert(next);
+  hub.markPendingSync();
   await hub.refresh();
 }
 
@@ -570,6 +607,11 @@ async function saveProfilePaths() {
 
 async function deleteCurrentAgent() {
   if (!selected.value || selected.value.profile.builtin) return;
+  const ok = await hub.confirm(
+    `确定删除自定义工具适配器「${selected.value.profile.name}」？不会删除本机磁盘上的实际软件文件。`,
+    { title: "删除自定义工具", confirmText: "确认删除", danger: true },
+  );
+  if (!ok) return;
   try {
     await api.agentDelete(selected.value.profile.id);
     hub.selectedAgentId = null;
@@ -577,6 +619,25 @@ async function deleteCurrentAgent() {
     await hub.refresh();
   } catch (e) {
     hub.notify(`删除失败：${String(e)}`, "error");
+  }
+}
+
+async function openRawConfig() {
+  if (!selected.value?.mcp_config_resolved) return;
+  try {
+    rawContent.value = await api.agentReadRawConfig(selected.value.mcp_config_resolved);
+    rawOpen.value = true;
+  } catch (e) {
+    hub.notify(`读取原配置失败：${String(e)}`, "error");
+  }
+}
+
+async function copyRaw() {
+  try {
+    await navigator.clipboard.writeText(rawContent.value);
+    hub.notify("已复制原始配置内容", "success");
+  } catch {
+    /* 忽略 */
   }
 }
 
@@ -856,5 +917,19 @@ async function createCustomAgent() {
   margin-top: 4px;
   font-size: 11.5px;
   color: var(--text-2);
+}
+.raw-code {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  max-height: 440px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 </style>

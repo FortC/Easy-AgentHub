@@ -12,6 +12,16 @@
 
     <div class="tb-actions">
       <button
+        class="tb-search-pill"
+        title="打开快捷命令面板 (Ctrl+K)"
+        @click="hub.paletteOpen = true"
+      >
+        <Icon name="search" :size="12" />
+        <span>快速跳转 / 命令</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+
+      <button
         class="btn btn-sm"
         title="重新扫描本机全部 AI 工具状态"
         :disabled="hub.loading"
@@ -22,13 +32,14 @@
       </button>
 
       <button
-        class="btn btn-sm btn-primary"
+        class="btn btn-sm btn-primary tb-sync-btn"
         title="按当前分配矩阵一键同步全部 Agent 的 MCP、Skills 软连接与 CLI Shim"
         :disabled="hub.syncing"
         @click="hub.syncAll()"
       >
+        <span v-if="hub.hasPendingSync" class="dirty-dot" title="有待同步的配置变更" />
         <Icon name="zap" :size="13" />
-        <span>{{ hub.syncing ? "同步中…" : "一键全局同步" }}</span>
+        <span>{{ hub.syncing ? "同步中…" : hub.hasPendingSync ? "同步变更" : "一键全局同步" }}</span>
       </button>
 
       <button
@@ -179,6 +190,43 @@ async function closeWin() {
 }
 .spin {
   animation: rot 0.8s linear infinite;
+}
+.tb-search-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast), color var(--dur-fast);
+}
+.tb-search-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+.tb-search-pill kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+.tb-sync-btn {
+  position: relative;
+}
+.dirty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
 }
 @keyframes rot {
   to {

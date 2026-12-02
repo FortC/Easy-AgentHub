@@ -206,6 +206,8 @@ pub fn build_dashboard_snapshot(root: &Path, state: &HubState) -> DashboardSnaps
         cli_count: state.cli_tools.len(),
         rules_count: state.rules.len(),
         providers_count: state.providers.len(),
+        presets_count: state.presets.len(),
+        project_mounts_count: state.project_mounts.len(),
         backup_count,
         last_sync_at: state.last_sync_at.clone(),
     }
@@ -494,6 +496,30 @@ pub fn run_doctor(root: &Path, state: &HubState) -> Vec<DoctorIssue> {
             target_path: Some(bin_hub_dir(root).to_string_lossy().to_string()),
             fix_hint: "在「CLI 工具中心」点击「一键注册到用户 PATH」即可全局生效".into(),
         });
+    }
+
+    // 5. 检查项目级挂载的失效链接或缺失项目目录
+    for pm in &state.project_mounts {
+        let st = crate::project_hub::inspect_project_mount(root, pm);
+        if !st.dir_exists {
+            issues.push(DoctorIssue {
+                severity: "warn".into(),
+                category: "project_missing".into(),
+                title: format!("项目挂载目录不存在：{}", pm.name),
+                detail: format!("路径 {} 已移动或删除", pm.project_dir),
+                target_path: Some(pm.project_dir.clone()),
+                fix_hint: "前往「项目级挂载」移除或重新指定目录".into(),
+            });
+        } else if st.broken_links_count > 0 {
+            issues.push(DoctorIssue {
+                severity: "error".into(),
+                category: "broken_link".into(),
+                title: format!("项目「{}」存在 {} 条失效 Skill 软连接", pm.name, st.broken_links_count),
+                detail: format!("项目路径 {}", pm.project_dir),
+                target_path: Some(pm.project_dir.clone()),
+                fix_hint: "前往「项目级挂载」点击重新同步或卸载链接".into(),
+            });
+        }
     }
 
     issues

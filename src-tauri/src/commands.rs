@@ -12,11 +12,16 @@ use crate::global_hub::{
 };
 use crate::link_engine::{inspect_path, remove_link_only, LinkInspect};
 use crate::model::{
-    AgentProfile, AgentRuntimeStatus, AppSettings, BackupRecord, CliToolEntry, ConfigDiffPreview,
-    DashboardSnapshot, DiscoveredCli, DiscoveryReport, DoctorIssue, HubState, McpEntry,
-    McpProbeResult, ProviderProfile, RuleProfile, SkillInfo, SyncActionLog, SyncSummary,
+    AgentProfile, AgentRuntimeStatus, AppSettings, BackupRecord, CapabilityPreset, CliToolEntry,
+    ConfigDiffPreview, DashboardSnapshot, DiscoveredCli, DiscoveryReport, DoctorIssue,
+    GitSyncStatus, HubState, McpEntry, McpProbeResult, ProjectMount, ProjectMountStatus,
+    ProviderProfile, RuleProfile, SkillInfo, SyncActionLog, SyncSummary,
 };
 use crate::paths::{expand_path, rules_hub_dir, skills_hub_dir, validate_safe_slug};
+use crate::presets_hub::{apply_preset_to_agents, snapshot_agent_as_preset, upsert_preset};
+use crate::project_hub::{
+    inspect_project_mount, sync_project_mount, unmount_project_links, upsert_project_mount,
+};
 use crate::registry::builtin_mcp_templates;
 use crate::skills_hub::{
     adopt_skill_to_hub, create_blank_skill, import_skill_folder, read_skill_content, save_skill_md,
@@ -26,6 +31,10 @@ use crate::store::{
     active_hub_root, build_dashboard_snapshot, inspect_agent_runtime, load_hub_state,
     load_settings, run_discovery, run_doctor, save_hub_state, save_settings, sync_everything,
     sync_single_agent,
+};
+use crate::sync_cloud::{
+    export_sanitized_bundle, git_sync_init, git_sync_pull, git_sync_push, git_sync_status,
+    import_bundle_merge,
 };
 use chrono::Local;
 use serde::Serialize;
@@ -39,6 +48,7 @@ pub struct BootstrapPayload {
     pub dashboard: DashboardSnapshot,
     pub agents_runtime: Vec<AgentRuntimeStatus>,
     pub skills: Vec<SkillInfo>,
+    pub project_mounts_runtime: Vec<ProjectMountStatus>,
     pub mcp_templates: Vec<McpEntry>,
 }
 
@@ -54,12 +64,18 @@ pub fn app_bootstrap() -> Result<BootstrapPayload, String> {
         .map(|a| inspect_agent_runtime(&root, a))
         .collect();
     let skills = scan_all_skills(&root, &state.agents);
+    let project_mounts_runtime = state
+        .project_mounts
+        .iter()
+        .map(|pm| inspect_project_mount(&root, pm))
+        .collect();
     Ok(BootstrapPayload {
         settings,
         state,
         dashboard,
         agents_runtime,
         skills,
+        project_mounts_runtime,
         mcp_templates: builtin_mcp_templates(),
     })
 }
@@ -734,4 +750,143 @@ pub fn os_open_url(url: String) -> Result<(), String> {
             .map_err(|e| format!("打开链接失败: {e}"))?;
     }
     Ok(())
+}
+
+// ---------------- 场景能力套件 (Presets) ----------------
+
+#[tauri::command]
+pub fn preset_upsert(preset: CapabilityPreset) -> Result<CapabilityPreset, String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    upsert_preset(&root, &mut state, preset)
+}
+
+#[tauri::command]
+pub fn preset_delete(preset_id: String) -> Result<(), String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    state.presets.retain(|p| p.id != preset_id);
+    save_hub_state(&root, &state)
+}
+
+#[tauri::command]
+pub fn preset_snapshot_agent(
+    agent_id: String,
+    preset_id: String,
+    name: String,
+    description: String,
+) -> Result<CapabilityPreset, String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    snapshot_agent_as_preset(&root, &mut state, &agent_id, &preset_id, &name, &description)
+}
+
+#[tauri::command]
+pub fn preset_apply(
+    preset_id: String,
+    agent_ids: Vec<String>,
+    replace_mode: bool,
+    sync_now: bool,
+) -> Result<SyncSummary, String> {
+    let settings = load_settings();
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    apply_preset_to_agents(
+        &root,
+        &mut state,
+        &settings,
+        &preset_id,
+        &agent_ids,
+        replace_mode,
+        sync_now,
+    )
+}
+
+// ---------------- 项目级能力挂载 (Project Mounts) ----------------
+
+#[tauri::command]
+pub fn project_mount_upsert(mount: ProjectMount) -> Result<ProjectMount, String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    upsert_project_mount(&root, &mut state, mount)
+}
+
+#[tauri::command]
+pub fn project_mount_delete(mount_id: String, clean_links: bool) -> Result<usize, String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    let removed = if clean_links {
+        unmount_project_links(&root, &state, &mount_id).unwrap_or(0)
+    } else {
+        0
+    };
+    state.project_mounts.retain(|m| m.id != mount_id);
+    save_hub_state(&root, &state)?;
+    Ok(removed)
+}
+
+#[tauri::command]
+pub fn project_mount_sync(mount_id: String) -> Result<SyncSummary, String> {
+    let settings = load_settings();
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    sync_project_mount(&root, &mut state, &settings, &mount_id)
+}
+
+#[tauri::command]
+pub fn project_mount_unmount(mount_id: String) -> Result<usize, String> {
+    let root = active_hub_root();
+    let state = load_hub_state(&root);
+    unmount_project_links(&root, &state, &mount_id)
+}
+
+// ---------------- 脱敏导入导出 & Git 云同步 ----------------
+
+#[tauri::command]
+pub fn cloud_export_sanitized() -> Result<String, String> {
+    let root = active_hub_root();
+    let state = load_hub_state(&root);
+    export_sanitized_bundle(&root, &state)
+}
+
+#[tauri::command]
+pub fn cloud_import_bundle(raw_json: String) -> Result<String, String> {
+    let root = active_hub_root();
+    let mut state = load_hub_state(&root);
+    import_bundle_merge(&root, &mut state, &raw_json)
+}
+
+#[tauri::command]
+pub fn cloud_git_status() -> Result<GitSyncStatus, String> {
+    let root = active_hub_root();
+    Ok(git_sync_status(&root))
+}
+
+#[tauri::command]
+pub fn cloud_git_init(remote_url: Option<String>) -> Result<String, String> {
+    let root = active_hub_root();
+    let state = load_hub_state(&root);
+    git_sync_init(&root, &state, remote_url.as_deref())
+}
+
+#[tauri::command]
+pub async fn cloud_git_push(commit_msg: Option<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = active_hub_root();
+        let state = load_hub_state(&root);
+        git_sync_push(&root, &state, commit_msg.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Git 推送任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_git_pull() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = active_hub_root();
+        let mut state = load_hub_state(&root);
+        git_sync_pull(&root, &mut state)
+    })
+    .await
+    .map_err(|e| format!("Git 拉取任务异常: {e}"))?
 }

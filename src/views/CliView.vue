@@ -310,6 +310,11 @@ async function saveCli() {
 }
 
 async function removeCli(id: string) {
+  const ok = await hub.confirm(
+    `确定移除 CLI「${id}」的中央登记及对应的 ~/.easy-agenthub/bin Shim 脚本？（不会删除原程序文件）`,
+    { title: "移除 CLI 登记", confirmText: "确认移除", danger: true },
+  );
+  if (!ok) return;
   try {
     await api.cliDelete(id);
     hub.notify("已移除该 CLI 登记与 Shim", "info");

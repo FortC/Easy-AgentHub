@@ -375,8 +375,14 @@ async function saveMcp() {
 }
 
 async function removeMcp(id: string) {
+  const ok = await hub.confirm(
+    `确定从中央仓库删除 MCP「${id}」？\n下次同步时将从对应工具配置中移除该托管条目。`,
+    { title: "删除 MCP 服务", confirmText: "确认删除", danger: true },
+  );
+  if (!ok) return;
   try {
     await api.mcpDelete(id);
+    hub.markPendingSync();
     hub.notify(`已从中央仓库删除 MCP「${id}」`, "info");
     await hub.refresh();
   } catch (e) {

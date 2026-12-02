@@ -143,6 +143,21 @@ const ICONS: Record<string, string[]> = {
     "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z",
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   ],
+  grid: [
+    "M3 3h7v7H3z",
+    "M14 3h7v7h-7z",
+    "M14 14h7v7h-7z",
+    "M3 14h7v7H3z",
+  ],
+  layers: [
+    "M12 2 2 7l10 5 10-5-10-5z",
+    "M2 17l10 5 10-5",
+    "M2 12l10 5 10-5",
+  ],
+  cloud: [
+    "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z",
+  ],
+  code: ["M16 18l6-6-6-6", "M8 6l-6 6 6 6"],
 };
 
 const paths = computed(() => ICONS[props.name] ?? ICONS.file);

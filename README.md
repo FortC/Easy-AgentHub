@@ -18,6 +18,14 @@
 - **CLI 工具箱与全局 Shim**：
   - 自动扫描本机 AI CLI 与 MCP 运行时（`npx`/`uvx`/`node`/`python`），支持登记自定义脚本并发布为 `~/.easy-agenthub/bin` 全局命令，一键注册到当前用户 PATH。
   - 支持将已登记 CLI 清单一键导出为共享 Skill（`local-cli-toolkit`），让各类大模型自动了解并调用你的本机工具箱。
+- **全局双向分发矩阵 & `Ctrl+K` 快捷命令面板**：
+  - 在一张网格内可视化管理所有 MCP 与 Skills 到全部已装 AI 工具的分配状态，一键全选或单列同步；按 `Ctrl+K` 秒速跳转或触发操作。
+- **场景能力套件（Presets）防 Token 膨胀**：
+  - 按工作场景打包轻量化 MCP + Skills + 规则组合，支持从任意工具一键快照克隆，并提供「独占切换」与「追加挂载」双模式。
+- **项目级能力挂载（Project Mounts）**：
+  - 为单个代码仓库独立挂载项目级 `.mcp.json` 与 `.claude/skills` / `.codex/skills` / `.gemini/skills` 软连接，不污染全局环境，支持一键安全卸载。
+- **脱敏配置包与中央仓库安全 Git 云同步**：
+  - 自动将所有 `KEY/TOKEN/SECRET/AUTH` 替换为 `${ENV_VAR}` 占位符并写入严格 `.gitignore`，安全同步 Skills、规则与脱敏清单到私有 Git 仓库，跨机一键恢复且保留本机真实密钥。
 - **全局配置、快照回滚与健康体检（Doctor）**：
   - 统一维护 `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` 全局协作规则与模型供应商档案；所有写入操作自动备份，支持一键回滚。
   - 内置健康体检，一键清理失效软连接与定位缺失依赖。
@@ -55,10 +63,13 @@ pnpm run dist
 4. **命令行伴生工具**：
 
 ```powershell
-easy-agenthub-cli scan      # 扫描本机 AI 工具与软连接状态
-easy-agenthub-cli sync      # 无头执行全量配置与软连接同步
-easy-agenthub-cli doctor    # 执行失效链接与重复 Skill 健康体检
-easy-agenthub-cli --about   # 查看软件与作者信息
+easy-agenthub-cli scan                                      # 扫描本机 AI 工具与软连接状态
+easy-agenthub-cli sync                                      # 无头执行全量配置与软连接同步
+easy-agenthub-cli doctor                                    # 执行失效链接与重复 Skill 健康体检
+easy-agenthub-cli presets                                   # 查看全部场景能力套件
+easy-agenthub-cli apply-preset dev-lite claude-code --replace # 独占切换指定工具的能力套件
+easy-agenthub-cli mount E:\my-repo dev-lite                 # 将套件挂载到单个代码仓库
+easy-agenthub-cli --about                                   # 查看软件与作者信息
 ```
 
 ## 联系作者 / Contact

@@ -52,13 +52,24 @@
           </label>
         </div>
 
-        <div class="toggle-row" style="margin-bottom: 16px">
+        <div class="toggle-row" style="margin-bottom: 12px">
           <div>
             <div style="font-weight: 500">启动时静默检查在线灰度更新</div>
             <div class="faint" style="font-size: 11.5px">基于匿名确定性分组（不上传任何设备标识），仅下载差异块</div>
           </div>
           <label class="switch">
             <input v-model="draft.update_auto_check" type="checkbox" />
+            <span class="switch-track" />
+          </label>
+        </div>
+
+        <div class="toggle-row" style="margin-bottom: 16px">
+          <div>
+            <div style="font-weight: 500">关闭主窗口时最小化到系统托盘</div>
+            <div class="faint" style="font-size: 11.5px">保持常驻后台，点击右下角托盘图标秒开；右键托盘菜单可彻底退出</div>
+          </div>
+          <label class="switch">
+            <input v-model="draft.minimize_to_tray" type="checkbox" />
             <span class="switch-track" />
           </label>
         </div>
