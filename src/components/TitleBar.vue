@@ -109,21 +109,33 @@ async function closeWin() {
   display: flex;
   align-items: center;
   gap: 9px;
+  min-width: 0;
+  overflow: hidden;
 }
 .tb-logo-img {
   width: 24px;
   height: 24px;
   object-fit: contain;
   display: block;
+  flex-shrink: 0;
 }
 .tb-brand {
   font-weight: 700;
   font-size: 13.5px;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 .tb-sub {
   font-size: 11.5px;
   color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 980px) {
+  .tb-sub {
+    display: none;
+  }
 }
 .tb-actions {
   display: flex;
@@ -166,7 +178,7 @@ async function closeWin() {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 27px;
+  height: 28px;
   padding: 0 9px;
   border-radius: var(--radius-s);
   border: 1px solid var(--border);

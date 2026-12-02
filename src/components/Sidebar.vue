@@ -173,9 +173,13 @@ function openHubDir() {
   padding: 12px 10px;
 }
 .nav-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  padding-bottom: 8px;
 }
 .nav-section-label {
   font-size: 11px;
@@ -216,6 +220,10 @@ function openHubDir() {
 }
 .nav-text {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nav-badge {
   font-size: 10.5px;
@@ -224,6 +232,8 @@ function openHubDir() {
   background: var(--bg-elevated);
   color: var(--text-2);
   font-family: var(--font-mono);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .nav-badge.b-cyan {
   background: var(--cyan-soft);

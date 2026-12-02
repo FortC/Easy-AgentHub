@@ -112,9 +112,11 @@ onUnmounted(() => {
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
   display: flex;
   align-items: center;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   padding: 9px 14px;
   border-radius: var(--radius-m);
   background: var(--bg-elevated);

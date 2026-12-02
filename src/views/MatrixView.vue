@@ -8,7 +8,7 @@
         </p>
       </div>
       <div class="actions-row">
-        <div class="seg-tabs">
+        <div class="seg-tabs seg-tabs-sm">
           <button class="seg-tab" :class="{ active: mode === 'mcp' }" @click="mode = 'mcp'">
             MCP 矩阵 ({{ hub.state.mcps.length }})
           </button>
@@ -88,18 +88,20 @@
         </thead>
         <tbody>
           <tr v-for="r in rows" :key="r.id">
-            <td class="sticky-col row-head">
-              <div class="rh-main">
-                <strong class="mono truncate" :title="r.desc">{{ r.id }}</strong>
-                <span class="faint" style="font-size: 11px">{{ r.count }} 个工具</span>
+            <td class="sticky-col">
+              <div class="row-head-inner">
+                <div class="rh-main">
+                  <strong class="mono truncate" :title="r.desc">{{ r.id }}</strong>
+                  <span class="faint" style="font-size: 11px">{{ r.count }} 个工具</span>
+                </div>
+                <button
+                  class="btn btn-xs"
+                  title="一键为全部已安装工具勾选/取消该行"
+                  @click="toggleRowAll(r.id)"
+                >
+                  全选
+                </button>
               </div>
-              <button
-                class="btn btn-xs"
-                title="一键为全部已安装工具勾选/取消该行"
-                @click="toggleRowAll(r.id)"
-              >
-                全选
-              </button>
             </td>
             <td
               v-for="a in columns"
@@ -302,7 +304,8 @@ async function syncCol(agentId: string, name: string) {
 
 .matrix-scroll {
   overflow: auto;
-  max-height: calc(100vh - 210px);
+  max-width: 100%;
+  max-height: calc(100vh - 220px);
 }
 .mx-table {
   width: 100%;
@@ -315,6 +318,7 @@ async function syncCol(agentId: string, name: string) {
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   padding: 8px 10px;
+  vertical-align: middle;
 }
 .mx-table thead th {
   position: sticky;
@@ -363,11 +367,12 @@ thead .sticky-col {
   font-weight: 500;
   color: var(--text-2);
 }
-.row-head {
+.row-head-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 .rh-main {
   display: flex;
@@ -415,7 +420,7 @@ thead .sticky-col {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 27px;
+  height: 28px;
   padding: 0 9px;
   border-radius: var(--radius-s);
   border: 1px solid var(--border);
@@ -423,5 +428,6 @@ thead .sticky-col {
   font-size: 12px;
   color: var(--text-2);
   cursor: pointer;
+  white-space: nowrap;
 }
 </style>

@@ -74,9 +74,9 @@
     <Modal :open="editorOpen" :title="editingNew ? '新增项目级能力挂载' : `编辑项目挂载：${form.name}`" width="740px" @close="editorOpen = false">
       <div class="form-group">
         <label class="form-label">项目代码仓库目录</label>
-        <div style="display: flex; gap: 6px">
+        <div style="display: flex; align-items: center; gap: 6px">
           <input v-model="form.project_dir" class="input mono" placeholder="如 E:\projects\my-service" />
-          <button class="btn btn-sm" @click="pickDir">选择目录</button>
+          <button class="btn" @click="pickDir">选择目录</button>
         </div>
       </div>
 
@@ -346,6 +346,10 @@ async function deleteProject(m: ProjectMount) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+.pm-top > div {
+  flex: 1;
+  min-width: 0;
 }
 .pm-meta,
 .pm-actions,

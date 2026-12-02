@@ -303,7 +303,7 @@
             @change="toggleMatrixAgent(a.profile.id)"
           />
           <span class="m-badge" :style="{ background: a.profile.color }">{{ a.profile.badge }}</span>
-          <span style="flex: 1">{{ a.profile.name }}</span>
+          <span class="truncate" style="flex: 1; min-width: 0">{{ a.profile.name }}</span>
           <span v-if="a.installed" class="pill pill-emerald">已装</span>
         </label>
       </div>
@@ -613,7 +613,8 @@ async function saveMatrix(syncNow: boolean) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   padding: 10px 14px;
   margin-bottom: 14px;
   border-radius: var(--radius-s);
@@ -636,15 +637,21 @@ async function saveMatrix(syncNow: boolean) {
 }
 .sk-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+.sk-head > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-top: 2px;
 }
 .sk-title-wrap {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .sk-id {
   font-size: 14px;
@@ -700,7 +707,7 @@ async function saveMatrix(syncNow: boolean) {
 }
 .matrix-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .matrix-item {
@@ -712,6 +719,7 @@ async function saveMatrix(syncNow: boolean) {
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   cursor: pointer;
+  min-width: 0;
 }
 .matrix-item.checked {
   border-color: var(--accent);

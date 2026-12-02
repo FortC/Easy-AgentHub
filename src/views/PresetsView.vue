@@ -98,7 +98,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">标识颜色</label>
-          <input v-model="form.color" type="color" class="input" style="padding: 2px 6px" />
+          <input v-model="form.color" type="color" class="input" style="padding: 3px 5px; cursor: pointer" />
         </div>
       </div>
       <div class="form-group">
@@ -398,6 +398,7 @@ async function doApply(syncNow: boolean) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .pc-dot {

@@ -5,7 +5,7 @@
       <div class="al-head">
         <input
           v-model="query"
-          class="input"
+          class="input input-sm"
           placeholder="搜索工具名（Claude/Codex/ZCode…）"
         />
         <div class="al-filters">
@@ -132,19 +132,22 @@
       <!-- Tab 1: MCP 接入 -->
       <div v-if="subTab === 'mcp'" class="ad-panel">
         <div class="panel-bar">
-          <div class="muted" style="font-size: 12px">
-            目标配置：<code class="selectable">{{ selected.mcp_config_resolved || "未配置路径" }}</code>
+          <div class="panel-bar-path">
+            <span class="pb-label">目标配置：</span>
+            <code class="selectable">{{ selected.mcp_config_resolved || "未配置路径" }}</code>
           </div>
-          <div class="actions-row">
-            <button
-              v-if="selected.mcp_config_resolved"
-              class="btn btn-xs"
-              @click="api.openPath(selected.mcp_config_resolved)"
-            >
-              <Icon name="folder" :size="12" /> 打开目录
-            </button>
-            <button class="btn btn-xs" @click="assignAllMcps(true)">全选中央 MCP</button>
-            <button class="btn btn-xs" @click="assignAllMcps(false)">清空勾选</button>
+          <div class="panel-bar-controls">
+            <div class="actions-row">
+              <button
+                v-if="selected.mcp_config_resolved"
+                class="btn btn-sm"
+                @click="api.openPath(selected.mcp_config_resolved)"
+              >
+                <Icon name="folder" :size="13" /> 打开目录
+              </button>
+              <button class="btn btn-sm" @click="assignAllMcps(true)">全选中央 MCP</button>
+              <button class="btn btn-sm" @click="assignAllMcps(false)">清空勾选</button>
+            </div>
           </div>
         </div>
 
@@ -198,28 +201,30 @@
       <!-- Tab 2: Skills 软连接 -->
       <div v-if="subTab === 'skills'" class="ad-panel">
         <div class="panel-bar">
-          <div class="muted" style="font-size: 12px">
-            目标目录：<code class="selectable">{{ selected.skills_dir_resolved || "未配置路径" }}</code>
+          <div class="panel-bar-path">
+            <span class="pb-label">目标目录：</span>
+            <code class="selectable">{{ selected.skills_dir_resolved || "未配置路径" }}</code>
           </div>
-          <div class="actions-row">
+          <div class="panel-bar-controls">
             <select
-              class="select"
-              style="width: auto; height: 27px; font-size: 12px"
+              class="select select-sm gran-select"
               :value="selected.profile.skill_granularity"
               @change="onGranularityChange"
             >
               <option value="per_skill">逐 Skill 独立软连接（推荐，保留内置技能）</option>
               <option value="whole_dir">整目录共享联接（全部中央 Skill 自动可见）</option>
             </select>
-            <button
-              v-if="selected.skills_dir_resolved"
-              class="btn btn-xs"
-              @click="api.openPath(selected.skills_dir_resolved)"
-            >
-              <Icon name="folder" :size="12" /> 打开目录
-            </button>
-            <button class="btn btn-xs" @click="assignAllSkills(true)">全选中央 Skills</button>
-            <button class="btn btn-xs" @click="assignAllSkills(false)">取消全选</button>
+            <div class="actions-row">
+              <button
+                v-if="selected.skills_dir_resolved"
+                class="btn btn-sm"
+                @click="api.openPath(selected.skills_dir_resolved)"
+              >
+                <Icon name="folder" :size="13" /> 打开目录
+              </button>
+              <button class="btn btn-sm" @click="assignAllSkills(true)">全选中央 Skills</button>
+              <button class="btn btn-sm" @click="assignAllSkills(false)">取消全选</button>
+            </div>
           </div>
         </div>
 
@@ -278,7 +283,7 @@
                 {{ r.name }} ({{ r.filename }})
               </option>
             </select>
-            <button class="btn btn-sm btn-primary" @click="syncCurrent">同步规则链接</button>
+            <button class="btn btn-primary" @click="syncCurrent">同步规则链接</button>
           </div>
         </div>
 
@@ -295,13 +300,13 @@
               </option>
             </select>
             <button
-              class="btn btn-sm btn-primary"
+              class="btn btn-primary"
               :disabled="!chosenProviderId"
               @click="applyProvider"
             >
               立即应用到此工具
             </button>
-            <button class="btn btn-sm" @click="hub.activeTab = 'global'">管理供应商档案</button>
+            <button class="btn" @click="hub.activeTab = 'global'">管理供应商档案</button>
           </div>
         </div>
       </div>
@@ -880,7 +885,7 @@ async function createCustomAgent() {
 .agents-layout {
   height: 100%;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 264px minmax(0, 1fr);
   overflow: hidden;
 }
 .agents-list-pane {
@@ -888,6 +893,7 @@ async function createCustomAgent() {
   background: var(--bg-surface);
   display: flex;
   flex-direction: column;
+  min-width: 0;
   overflow: hidden;
 }
 .al-head {
@@ -899,6 +905,7 @@ async function createCustomAgent() {
 }
 .al-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .al-items {
@@ -969,20 +976,28 @@ async function createCustomAgent() {
 }
 .agent-detail {
   height: 100%;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px 24px 28px;
 }
 .ad-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   margin-bottom: 16px;
 }
 .ad-title-block {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.ad-title-block > div {
+  min-width: 0;
 }
 .ad-badge-lg {
   width: 42px;
@@ -1006,13 +1021,42 @@ async function createCustomAgent() {
   margin: 0;
   font-size: 18px;
 }
+.ad-panel {
+  min-width: 0;
+}
 .panel-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+.panel-bar-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+  min-width: 0;
+}
+.pb-label {
+  flex-shrink: 0;
+}
+.panel-bar-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+}
+.gran-select {
+  max-width: 100%;
+  min-width: 0;
 }
 .check-grid {
   display: grid;
@@ -1028,6 +1072,7 @@ async function createCustomAgent() {
   border: 1px solid var(--border);
   background: var(--bg-surface);
   cursor: pointer;
+  min-width: 0;
   transition: border-color var(--dur-fast), background var(--dur-fast);
 }
 .check-card:hover {
@@ -1038,7 +1083,7 @@ async function createCustomAgent() {
   background: var(--bg-active);
 }
 .check-card input {
-  margin-top: 3px;
+  margin-top: 2px;
 }
 .cc-body {
   flex: 1;
@@ -1073,7 +1118,7 @@ async function createCustomAgent() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 27px;
+  height: 28px;
   padding: 0 9px;
   border-radius: var(--radius-s);
   border: 1px solid var(--border);
@@ -1081,5 +1126,6 @@ async function createCustomAgent() {
   font-size: 12px;
   color: var(--text-2);
   cursor: pointer;
+  white-space: nowrap;
 }
 </style>

@@ -1,6 +1,6 @@
 [package]
 name = "easy-agenthub"
-version = "0.3.0"
+version = "0.3.1"
 description = "Easy-AgentHub - AI Agent 能力统一控制中心（MCP / Skills / CLI / 全局配置软连接管理）"
 authors = ["Caoyuhao <1245507952@qq.com>"]
 license = "MIT"

@@ -123,9 +123,9 @@
 
       <div class="form-group">
         <label class="form-label">真实程序或脚本路径</label>
-        <div style="display: flex; gap: 6px">
+        <div style="display: flex; align-items: center; gap: 6px">
           <input v-model="form.target_path" class="input mono" placeholder="C:\path\to\tool.exe 或 script.mjs / script.py" />
-          <button class="btn btn-sm" @click="pickBinary">选择文件</button>
+          <button class="btn" @click="pickBinary">选择文件</button>
         </div>
       </div>
 
@@ -330,7 +330,8 @@ async function removeCli(id: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   margin-bottom: 12px;
 }
 .section-head h3 {
@@ -351,6 +352,7 @@ async function removeCli(id: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .usage-code {
@@ -394,5 +396,10 @@ async function removeCli(id: string) {
   justify-content: space-between;
   gap: 8px;
   font-size: 11px;
+  min-width: 0;
+}
+.dc-foot > span {
+  flex: 1;
+  min-width: 0;
 }
 </style>

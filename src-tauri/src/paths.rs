@@ -40,7 +40,7 @@ pub fn backups_hub_dir(root: &Path) -> PathBuf {
     root.join("backups")
 }
 
-/// 展开 ~、%APPDATA%、%LOCALAPPDATA%、%USERPROFILE% 等常见占位路径
+/// 展开 ~、%APPDATA%、%LOCALAPPDATA%、%USERPROFILE% 等常见占位路径，并统一平台路径分隔符
 pub fn expand_path(raw: &str) -> PathBuf {
     let mut s = raw.trim().to_string();
     let home = home_dir().to_string_lossy().to_string();
@@ -54,14 +54,22 @@ pub fn expand_path(raw: &str) -> PathBuf {
         .unwrap_or_else(|| home.clone());
 
     if s == "~" {
-        return PathBuf::from(home);
+        s = home;
+    } else if let Some(rest) = s.strip_prefix("~/").or_else(|| s.strip_prefix("~\\")) {
+        s = PathBuf::from(&home)
+            .join(rest)
+            .to_string_lossy()
+            .to_string();
+    } else {
+        s = s.replace("%USERPROFILE%", &home);
+        s = s.replace("%APPDATA%", &appdata);
+        s = s.replace("%LOCALAPPDATA%", &local_appdata);
     }
-    if let Some(rest) = s.strip_prefix("~/").or_else(|| s.strip_prefix("~\\")) {
-        return PathBuf::from(home).join(rest);
+
+    #[cfg(windows)]
+    {
+        s = s.replace('/', "\\");
     }
-    s = s.replace("%USERPROFILE%", &home);
-    s = s.replace("%APPDATA%", &appdata);
-    s = s.replace("%LOCALAPPDATA%", &local_appdata);
     PathBuf::from(s)
 }
 
@@ -149,20 +157,20 @@ pub fn which_binary(bin: &str) -> Option<PathBuf> {
     let home = home_dir();
     let local = std::env::var("LOCALAPPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| home.join("AppData/Local"));
+        .unwrap_or_else(|_| home.join("AppData").join("Local"));
     let roaming = std::env::var("APPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| home.join("AppData/Roaming"));
+        .unwrap_or_else(|_| home.join("AppData").join("Roaming"));
     let extra_dirs = [
         roaming.join("npm"),
-        home.join(".cargo/bin"),
-        home.join(".local/bin"),
-        home.join(".t3/bin"),
-        home.join(".grok/bin"),
-        home.join(".easy-agenthub/bin"),
-        local.join("agy/bin"),
-        local.join("hermes/bin"),
-        local.join("Programs/EasyBow/resources/cli"),
+        home.join(".cargo").join("bin"),
+        home.join(".local").join("bin"),
+        home.join(".t3").join("bin"),
+        home.join(".grok").join("bin"),
+        home.join(".easy-agenthub").join("bin"),
+        local.join("agy").join("bin"),
+        local.join("hermes").join("bin"),
+        local.join("Programs").join("EasyBow").join("resources").join("cli"),
     ];
     for dir in extra_dirs {
         for ext in &exts {
@@ -177,4 +185,27 @@ pub fn which_binary(bin: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expand_path_normalizes_separators() {
+        let p = expand_path("~/.gemini/config/skills");
+        let s = p.to_string_lossy();
+        #[cfg(windows)]
+        {
+            assert!(
+                !s.contains('/'),
+                "Windows 路径不应混含正斜杠，实际值: {s}"
+            );
+            assert!(s.ends_with(r"\.gemini\config\skills"), "路径后缀异常: {s}");
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(s.ends_with("/.gemini/config/skills"));
+        }
+    }
 }

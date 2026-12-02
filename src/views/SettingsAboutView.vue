@@ -31,13 +31,13 @@
 
         <div class="form-group">
           <label class="form-label">中央仓库根目录（留空默认 ~/.easy-agenthub）</label>
-          <div style="display: flex; gap: 6px">
+          <div style="display: flex; align-items: center; gap: 6px">
             <input
               v-model="hubOverride"
               class="input mono"
               :placeholder="hub.dashboard.hub_root"
             />
-            <button class="btn btn-sm" @click="api.openPath(hub.dashboard.hub_root)">打开</button>
+            <button class="btn" @click="api.openPath(hub.dashboard.hub_root)">打开</button>
           </div>
         </div>
 
@@ -121,8 +121,7 @@
             </div>
             <div class="actions-row">
               <select
-                class="select"
-                style="width: auto; height: 27px; font-size: 12px"
+                class="select select-sm"
                 :value="draft.update_channel"
                 :disabled="checking || downloading"
                 @change="onChannelChange"
@@ -131,11 +130,11 @@
                 <option value="beta">beta（测试版）</option>
               </select>
               <button
-                class="btn btn-xs btn-primary"
+                class="btn btn-sm btn-primary"
                 :disabled="checking || downloading"
                 @click="runCheck"
               >
-                <Icon name="sync" :size="12" />
+                <Icon name="sync" :size="13" />
                 <span>{{ checking ? "检查中…" : "检查更新" }}</span>
               </button>
             </div>
@@ -408,9 +407,14 @@ onUnmounted(() => {
 <style scoped>
 .set-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
+}
+@media (max-width: 1040px) {
+  .set-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .card-title {
   margin: 0 0 14px;
@@ -502,10 +506,12 @@ onUnmounted(() => {
 .ab-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
   font-size: 12.5px;
+  min-width: 0;
 }
 .ab-row:last-child {
   border-bottom: none;

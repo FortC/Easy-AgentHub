@@ -635,7 +635,8 @@ async function syncOne(id: string, name: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   padding: 14px 16px;
   margin-bottom: 18px;
   border-radius: var(--radius-m);
@@ -647,6 +648,15 @@ async function syncOne(id: string, name: string) {
   align-items: flex-start;
   gap: 10px;
   color: var(--amber);
+  min-width: 0;
+  flex: 1 1 360px;
+}
+.ab-left > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ab-left > div {
+  min-width: 0;
 }
 .ab-left strong {
   color: var(--text-1);
@@ -661,7 +671,8 @@ async function syncOne(id: string, name: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   margin-bottom: 12px;
 }
 .section-head h3 {
@@ -752,7 +763,7 @@ async function syncOne(id: string, name: string) {
 }
 .ac-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .ac-stat {
@@ -764,6 +775,7 @@ async function syncOne(id: string, name: string) {
   flex-direction: column;
   font-size: 11.5px;
   color: var(--text-3);
+  min-width: 0;
 }
 .ac-stat strong {
   color: var(--text-1);
@@ -776,6 +788,11 @@ async function syncOne(id: string, name: string) {
   justify-content: space-between;
   gap: 8px;
   font-size: 11px;
+  min-width: 0;
+}
+.ac-foot > span {
+  flex: 1;
+  min-width: 0;
 }
 .sync-log-card {
   margin-top: 18px;
@@ -788,8 +805,10 @@ async function syncOne(id: string, name: string) {
 .log-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-size: 12px;
+  min-width: 0;
 }
 .log-target {
   min-width: 140px;
@@ -831,5 +850,18 @@ async function syncOne(id: string, name: string) {
   border-radius: var(--radius-s);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
+}
+.disc-row > div {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 1140px) {
+  .kpi-grid,
+  .quick-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ob-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

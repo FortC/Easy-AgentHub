@@ -242,7 +242,7 @@
             @change="toggleMatrixAgent(a.profile.id)"
           />
           <span class="m-badge" :style="{ background: a.profile.color }">{{ a.profile.badge }}</span>
-          <span style="flex: 1">{{ a.profile.name }}</span>
+          <span class="truncate" style="flex: 1; min-width: 0">{{ a.profile.name }}</span>
           <span v-if="a.installed" class="pill pill-emerald">已装</span>
         </label>
       </div>
@@ -510,7 +510,9 @@ async function saveMatrix(syncNow: boolean) {
 .mc-title-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
 }
 .mc-id {
   font-size: 14.5px;
@@ -577,9 +579,13 @@ async function saveMatrix(syncNow: boolean) {
   border: 1px solid var(--border);
   background: var(--bg-elevated);
 }
+.tpl-card > div {
+  min-width: 0;
+  flex: 1;
+}
 .matrix-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .matrix-item {
@@ -591,6 +597,7 @@ async function saveMatrix(syncNow: boolean) {
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   cursor: pointer;
+  min-width: 0;
 }
 .matrix-item.checked {
   border-color: var(--accent);

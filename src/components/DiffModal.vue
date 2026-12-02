@@ -52,14 +52,15 @@ defineEmits<{
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
   font-size: 12px;
   color: var(--text-2);
 }
 .diff-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .diff-col {
@@ -68,6 +69,7 @@ defineEmits<{
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .diff-col-title {
   padding: 7px 10px;

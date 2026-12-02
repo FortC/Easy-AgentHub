@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-02
+
+### Fixed
+- **下拉框文字纵向裁切与控件高度对齐**：重构 `.select` 与 `.select-sm` 样式（去除与定高冲突的纵向内边距、统一自定义主题自适应箭头与深/浅色选项背景），彻底修复「设置与关于 → 在线灰度增量更新通道」及「工具适配 → Skill 联接策略」下拉框文字被底部截断及与相邻按钮高度不一致的问题。
+- **工具适配页右侧工具栏裁切与网格溢出**：将全站所有 CSS Grid 轨道统一规范为 `minmax(0, 1fr)`（涵盖工具适配、全局规则、云同步、设置页、分发矩阵弹窗、Diff 预览弹窗等），并将工具适配页的「目标路径 + 操作栏」重构为上下分层布局，长路径完整展示且右侧「打开目录 / 全选 / 取消全选」按钮不再溢出裁切。
+- **Windows 路径分隔符统一规范化**：修正 `expand_path` 与 CLI 探测在 Windows 下返回混合正反斜杠路径（如 `C:\Users\ASUS\.gemini/config/skills`）的问题，统一展示规范的 Windows 反斜杠路径。
+- **全局视觉一致性与小屏响应式打磨**：统一全局表单按钮高度阶梯（34px / 28px / 24px）、全局按钮字体继承、`code` 路径胶囊与复选框主题高亮；修复双向矩阵表头单元格 `<td>` 布局、侧边栏高 DPI 小屏纵向滚动及窄窗自动折行适配。
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

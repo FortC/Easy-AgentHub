@@ -674,8 +674,9 @@ onMounted(async () => {
 <style scoped>
 .rules-grid {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 230px minmax(0, 1fr);
   gap: 14px;
+  align-items: start;
 }
 .rules-list {
   display: flex;
@@ -739,6 +740,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .bak-list {
@@ -750,14 +752,21 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   padding: 12px 14px;
 }
 .cloud-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   align-items: start;
+}
+@media (max-width: 1040px) {
+  .rules-grid,
+  .cloud-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .git-info-box {
   padding: 9px 11px;
