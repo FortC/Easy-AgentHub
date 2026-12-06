@@ -7,6 +7,10 @@ import type {
   BootstrapPayload,
   CapabilityPreset,
   CliToolEntry,
+  CloudBatchResult,
+  CloudConnectionInfo,
+  CloudOverview,
+  CloudSyncConfig,
   ConfigDiffPreview,
   DiscoveredCli,
   DiscoveryReport,
@@ -205,6 +209,30 @@ export const api = {
   cloudGitPush: (commitMsg?: string) =>
     invoke<string>("cloud_git_push", { commitMsg: commitMsg ?? null }),
   cloudGitPull: () => invoke<string>("cloud_git_pull"),
+
+  // 自建云端多机同步服务器
+  cloudServerSaveConfig: (config: CloudSyncConfig) =>
+    invoke<CloudSyncConfig>("cloud_server_save_config", { config }),
+  cloudServerTest: (config?: CloudSyncConfig) =>
+    invoke<CloudConnectionInfo>("cloud_server_test", {
+      config: config ?? null,
+    }),
+  cloudServerOverview: (config?: CloudSyncConfig) =>
+    invoke<CloudOverview>("cloud_server_overview", {
+      config: config ?? null,
+    }),
+  cloudServerPushSkills: (skillIds: string[]) =>
+    invoke<CloudBatchResult>("cloud_server_push_skills", { skillIds }),
+  cloudServerPullSkills: (skillIds: string[], autoLinkAgents?: string[]) =>
+    invoke<CloudBatchResult>("cloud_server_pull_skills", {
+      skillIds,
+      autoLinkAgents: autoLinkAgents ?? null,
+    }),
+  cloudServerDeleteSkills: (skillIds: string[]) =>
+    invoke<CloudBatchResult>("cloud_server_delete_skills", { skillIds }),
+  cloudServerPushConfig: () => invoke<string>("cloud_server_push_config"),
+  cloudServerPullConfig: (syncAfter: boolean) =>
+    invoke<string>("cloud_server_pull_config", { syncAfter }),
 };
 
 export function formatBytes(bytes: number): string {

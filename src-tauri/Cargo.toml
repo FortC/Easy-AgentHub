@@ -1,6 +1,6 @@
 [package]
 name = "easy-agenthub"
-version = "0.3.1"
+version = "0.4.0"
 description = "Easy-AgentHub - AI Agent 能力统一控制中心（MCP / Skills / CLI / 全局配置软连接管理）"
 authors = ["Caoyuhao <1245507952@qq.com>"]
 license = "MIT"
@@ -37,6 +37,8 @@ uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
 reqwest = { version = "0.12", features = ["blocking", "json", "rustls-tls"], default-features = false }
 dirs = "5"
+flate2 = "1"
+base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 junction = "1"

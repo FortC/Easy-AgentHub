@@ -1,7 +1,7 @@
 {
   "name": "easy-agenthub",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Easy-AgentHub — AI Agent 能力统一控制中心：集中管理 MCP、Skills、CLI 工具与全局配置，通过软连接 / NTFS 联接与无损配置同步一键分发至 Claude Code、Codex、Antigravity、Gemini、ZCode、WorkBuddy、Qoder、T3Code、CherryNeo、MiniMax、MiMo、Cursor、VS Code 等所有 AI 工具",
   "type": "module",
   "license": "MIT",

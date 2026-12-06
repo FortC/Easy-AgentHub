@@ -147,8 +147,18 @@ const allItems = computed<PaletteItem[]>(() => {
       },
     },
     {
+      key: "nav-cloud",
+      title: "云端多机同步中心（推送 / 下载 Skills 与配置）",
+      sub: "连接自建云端同步服务器，跨电脑双向同步",
+      kind: "页面",
+      icon: "cloud",
+      action: () => {
+        hub.activeTab = "cloud";
+      },
+    },
+    {
       key: "nav-global",
-      title: "全局配置、云同步与快照回滚",
+      title: "全局配置、Git 同步与快照回滚",
       kind: "页面",
       icon: "sliders",
       action: () => {

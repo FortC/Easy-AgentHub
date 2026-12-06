@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-06
+
+### Added
+- **云端多机同步中心（Cloud Sync Center）**：新增独立侧边栏页面「云端多机同步」，支持输入任意自建云端服务器 IP / URL 与访问令牌（默认不内置任何私人服务器地址），自动探测 `/agenthub-sync` 与 `:9446` 同步端点，并支持多命名空间（Namespace）与设备来源标记。
+- **Skills 双向 SHA-256 指纹比对与选择性推送 / 下载**：实时比对本机与云端全部 Skills（区分 `已一致 / 仅本地 / 仅云端 / 本地较新 / 云端较新 / 存在差异`），支持逐项或批量挑选「推送到云端」、「从云端下载到本地」或「仅删除云端副本」；下载前自动备份本机同名目录，下载后支持一键软连分发到本机已安装的 AI 工具。
+- **脱敏配置与全局规则云端同步**：支持将脱敏中央配置（MCP、场景套件、CLI、工具分配，自动屏蔽所有 API Key / Token）与全局规则文件推送至云端或拉取合并到本地（严格保留本机真实密钥）。
+- **零依赖自建云同步服务端与 4 种一键部署程序（`server/agenthub-sync/`）**：基于 Python 3 标准库实现，内置令牌鉴权、防爆破限流、容量配额、防路径穿越与防解压炸弹校验、Gzip 传输压缩与单 Skill `.zip` 导出；附带 Linux 一行安装脚本（`deploy/quick-install.sh`）、跨平台 SSH 远程一键部署向导（`deploy/oneclick_deploy.py`）、Docker Compose（`Dockerfile` + `docker-compose.yml`）以及 Windows/macOS 局域网双击启动器（`start-local.bat` / `start-local.sh`）。
+- **伴生 CLI 云同步命令**：`easy-agenthub-cli` 新增 `cloud status`、`cloud push [--all | <skill>...]`、`cloud pull [--all | <skill>...] [--sync]` 子命令。
+
 ## [0.3.1] - 2026-12-02
 
 ### Fixed

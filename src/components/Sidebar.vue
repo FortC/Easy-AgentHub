@@ -131,8 +131,15 @@ const mainItems = computed<NavItem[]>(() => [
 
 const sysItems = computed<NavItem[]>(() => [
   {
+    id: "cloud",
+    label: "云端多机同步",
+    icon: "cloud",
+    badge: hub.settings.cloud_sync?.server_url ? "已配" : undefined,
+    badgeClass: "b-cyan",
+  },
+  {
     id: "global",
-    label: "全局配置与云同步",
+    label: "全局配置与快照",
     icon: "sliders",
   },
   {

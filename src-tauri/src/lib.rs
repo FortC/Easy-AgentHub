@@ -1,4 +1,5 @@
 pub mod cli_hub;
+pub mod cloud_server;
 pub mod commands;
 pub mod config_sync;
 pub mod global_hub;
@@ -101,6 +102,14 @@ pub fn run() {
             commands::cloud_git_init,
             commands::cloud_git_push,
             commands::cloud_git_pull,
+            commands::cloud_server_save_config,
+            commands::cloud_server_test,
+            commands::cloud_server_overview,
+            commands::cloud_server_push_skills,
+            commands::cloud_server_pull_skills,
+            commands::cloud_server_delete_skills,
+            commands::cloud_server_push_config,
+            commands::cloud_server_pull_config,
             updater::updater_info,
             updater::updater_check,
             updater::updater_download,

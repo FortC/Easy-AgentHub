@@ -22,6 +22,7 @@ export type NavTab =
   | "presets"
   | "projects"
   | "clis"
+  | "cloud"
   | "global"
   | "doctor"
   | "settings";
@@ -58,6 +59,15 @@ export const useHubStore = defineStore("hub", () => {
     update_auto_check: true,
     minimize_to_tray: false,
     instant_sync: false,
+    cloud_sync: {
+      server_url: "",
+      resolved_url: null,
+      token: "",
+      namespace: "default",
+      device_name: "My-PC",
+      auto_link_after_pull: true,
+      last_cloud_sync_at: null,
+    },
   });
 
   const state = ref<HubState>({

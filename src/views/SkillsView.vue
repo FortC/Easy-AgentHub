@@ -17,6 +17,9 @@
           <Icon name="link" :size="13" />
           <span>{{ adoptingAll ? "去重中…" : `仅合并跨工具重复 (${trueDupCount})` }}</span>
         </button>
+        <button class="btn btn-sm" @click="hub.activeTab = 'cloud'">
+          <Icon name="cloud" :size="13" /> 云端同步
+        </button>
         <button class="btn btn-sm" @click="importFolder">
           <Icon name="folder" :size="13" /> 从本地导入目录
         </button>

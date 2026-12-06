@@ -4,6 +4,10 @@ use crate::cli_hub::{
     discover_system_clis, export_cli_toolkit_as_skill, register_hub_bin_to_user_path,
     sync_cli_shims,
 };
+use crate::cloud_server::{
+    delete_cloud_skills, fetch_cloud_overview, probe_cloud_server, pull_config_from_cloud,
+    pull_skills_from_cloud, push_config_to_cloud, push_skills_to_cloud,
+};
 use crate::config_sync::{
     parse_json_mcps, parse_toml_mcps, preview_agent_mcp_diff, probe_mcp_entry,
 };
@@ -13,9 +17,10 @@ use crate::global_hub::{
 use crate::link_engine::{inspect_path, remove_link_only, LinkInspect};
 use crate::model::{
     AgentProfile, AgentRuntimeStatus, AppSettings, BackupRecord, CapabilityPreset, CliToolEntry,
-    ConfigDiffPreview, DashboardSnapshot, DiscoveredCli, DiscoveryReport, DoctorIssue,
-    GitSyncStatus, HubState, McpEntry, McpProbeResult, ProjectMount, ProjectMountStatus,
-    ProviderProfile, RuleProfile, SkillInfo, SyncActionLog, SyncSummary,
+    CloudBatchResult, CloudConnectionInfo, CloudOverview, CloudSyncConfig, ConfigDiffPreview,
+    DashboardSnapshot, DiscoveredCli, DiscoveryReport, DoctorIssue, GitSyncStatus, HubState,
+    McpEntry, McpProbeResult, ProjectMount, ProjectMountStatus, ProviderProfile, RuleProfile,
+    SkillInfo, SyncActionLog, SyncSummary,
 };
 use crate::paths::{expand_path, rules_hub_dir, skills_hub_dir, validate_safe_slug};
 use crate::presets_hub::{apply_preset_to_agents, snapshot_agent_as_preset, upsert_preset};
@@ -1016,4 +1021,155 @@ pub async fn cloud_git_pull() -> Result<String, String> {
     })
     .await
     .map_err(|e| format!("Git 拉取任务异常: {e}"))?
+}
+
+// ---------------- 自建云端多机同步服务器 (Cloud Sync Server) ----------------
+
+#[tauri::command]
+pub fn cloud_server_save_config(mut config: CloudSyncConfig) -> Result<CloudSyncConfig, String> {
+    config.server_url = config.server_url.trim().to_string();
+    config.token = config.token.trim().to_string();
+    config.namespace = crate::cloud_server::validate_namespace(&config.namespace)?;
+    config.device_name = config.device_name.trim().to_string();
+    if config.device_name.is_empty() {
+        config.device_name = CloudSyncConfig::default().device_name;
+    }
+    let mut settings = load_settings();
+    if settings.cloud_sync.server_url != config.server_url {
+        config.resolved_url = None;
+    }
+    settings.cloud_sync = config.clone();
+    save_settings(&settings)?;
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn cloud_server_test(config: Option<CloudSyncConfig>) -> Result<CloudConnectionInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_settings();
+        let mut cfg = config.unwrap_or_else(|| settings.cloud_sync.clone());
+        cfg.server_url = cfg.server_url.trim().to_string();
+        cfg.token = cfg.token.trim().to_string();
+        cfg.namespace = crate::cloud_server::validate_namespace(&cfg.namespace)?;
+        if cfg.device_name.trim().is_empty() {
+            cfg.device_name = CloudSyncConfig::default().device_name;
+        }
+        let info = probe_cloud_server(&cfg)?;
+        if info.ok {
+            cfg.resolved_url = Some(info.resolved_url.clone());
+            settings.cloud_sync = cfg;
+            let _ = save_settings(&settings);
+        }
+        Ok(info)
+    })
+    .await
+    .map_err(|e| format!("连接测试任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_server_overview(config: Option<CloudSyncConfig>) -> Result<CloudOverview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_settings();
+        let cfg = config.unwrap_or_else(|| settings.cloud_sync.clone());
+        let root = active_hub_root();
+        let state = load_hub_state(&root);
+        let overview = fetch_cloud_overview(&root, &state, &cfg)?;
+        if settings.cloud_sync.resolved_url.as_deref() != Some(overview.resolved_url.as_str()) {
+            settings.cloud_sync.resolved_url = Some(overview.resolved_url.clone());
+            let _ = save_settings(&settings);
+        }
+        Ok(overview)
+    })
+    .await
+    .map_err(|e| format!("拉取云端比对目录异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_server_push_skills(skill_ids: Vec<String>) -> Result<CloudBatchResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_settings();
+        let root = active_hub_root();
+        let state = load_hub_state(&root);
+        let res = push_skills_to_cloud(&root, &state, &settings.cloud_sync, &skill_ids)?;
+        if res.total_ok > 0 {
+            settings.cloud_sync.last_cloud_sync_at =
+                Some(Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
+            let _ = save_settings(&settings);
+        }
+        Ok(res)
+    })
+    .await
+    .map_err(|e| format!("推送 Skills 到云端任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_server_pull_skills(
+    skill_ids: Vec<String>,
+    auto_link_agents: Option<Vec<String>>,
+) -> Result<CloudBatchResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_settings();
+        let root = active_hub_root();
+        let mut state = load_hub_state(&root);
+        let cfg = settings.cloud_sync.clone();
+        let res = pull_skills_from_cloud(
+            &root,
+            &mut state,
+            &settings,
+            &cfg,
+            &skill_ids,
+            auto_link_agents.as_deref(),
+        )?;
+        if res.total_ok > 0 {
+            settings.cloud_sync.last_cloud_sync_at =
+                Some(Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
+            let _ = save_settings(&settings);
+        }
+        Ok(res)
+    })
+    .await
+    .map_err(|e| format!("从云端下载 Skills 任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_server_delete_skills(skill_ids: Vec<String>) -> Result<CloudBatchResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = load_settings();
+        delete_cloud_skills(&settings.cloud_sync, &skill_ids)
+    })
+    .await
+    .map_err(|e| format!("删除云端 Skills 任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_server_push_config() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_settings();
+        let root = active_hub_root();
+        let state = load_hub_state(&root);
+        let msg = push_config_to_cloud(&root, &state, &settings.cloud_sync)?;
+        settings.cloud_sync.last_cloud_sync_at =
+            Some(Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
+        let _ = save_settings(&settings);
+        Ok(msg)
+    })
+    .await
+    .map_err(|e| format!("推送配置到云端任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn cloud_server_pull_config(sync_after: bool) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_settings();
+        let root = active_hub_root();
+        let mut state = load_hub_state(&root);
+        let cfg = settings.cloud_sync.clone();
+        let msg = pull_config_from_cloud(&root, &mut state, &settings, &cfg, sync_after)?;
+        settings.cloud_sync.last_cloud_sync_at =
+            Some(Local::now().format("%Y-%m-%d %H:%M:%S").to_string());
+        let _ = save_settings(&settings);
+        Ok(msg)
+    })
+    .await
+    .map_err(|e| format!("拉取云端配置任务异常: {e}"))?
 }

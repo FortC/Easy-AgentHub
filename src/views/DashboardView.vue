@@ -187,11 +187,11 @@
           <span>仓库专属 .mcp.json 与软连</span>
         </div>
       </button>
-      <button class="qs-item" @click="hub.activeTab = 'global'">
+      <button class="qs-item" @click="hub.activeTab = 'cloud'">
         <Icon name="cloud" :size="15" />
         <div>
-          <strong>脱敏 Git 云同步</strong>
-          <span>自动屏蔽密钥，跨机秒恢复</span>
+          <strong>云端多机同步</strong>
+          <span>填服务器 IP 跨电脑同步 Skills</span>
         </div>
       </button>
     </div>

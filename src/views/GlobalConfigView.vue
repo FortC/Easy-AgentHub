@@ -146,7 +146,25 @@
     </div>
 
     <!-- Tab 3: 脱敏导入导出与 Git 云同步 -->
-    <div v-if="tab === 'cloud'" class="cloud-grid">
+    <div v-if="tab === 'cloud'">
+      <div
+        class="card"
+        style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding: 12px 16px; border-color: rgba(56, 189, 248, 0.35)"
+      >
+        <div style="display: flex; align-items: center; gap: 10px; min-width: 0">
+          <Icon name="cloud" :size="16" />
+          <div>
+            <strong>推荐使用全新的「云端多机同步中心」</strong>
+            <div class="faint" style="font-size: 12px">
+              只需填写自建云端服务器 IP 与令牌，即可可视化比对并按需推送或下载单个/批量 Skills、规则与脱敏配置。
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" @click="hub.activeTab = 'cloud'">
+          打开云端同步中心
+        </button>
+      </div>
+      <div class="cloud-grid">
       <div class="card">
         <div class="pc-head" style="margin-bottom: 10px">
           <div style="display: flex; align-items: center; gap: 7px">
@@ -228,6 +246,7 @@
           rows="11"
           placeholder="点击右上角「生成脱敏 JSON」预览可分享/备份的配置包，或将另一台电脑导出的 JSON 粘贴至此点击「合并导入到本机」…"
         />
+      </div>
       </div>
     </div>
 

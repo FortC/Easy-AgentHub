@@ -12,6 +12,7 @@
         <PresetsView v-else-if="hub.activeTab === 'presets'" />
         <ProjectsView v-else-if="hub.activeTab === 'projects'" />
         <CliView v-else-if="hub.activeTab === 'clis'" />
+        <CloudSyncView v-else-if="hub.activeTab === 'cloud'" />
         <GlobalConfigView v-else-if="hub.activeTab === 'global'" />
         <DoctorView v-else-if="hub.activeTab === 'doctor'" />
         <SettingsAboutView v-else-if="hub.activeTab === 'settings'" />
@@ -56,6 +57,7 @@ import SkillsView from "./views/SkillsView.vue";
 import PresetsView from "./views/PresetsView.vue";
 import ProjectsView from "./views/ProjectsView.vue";
 import CliView from "./views/CliView.vue";
+import CloudSyncView from "./views/CloudSyncView.vue";
 import GlobalConfigView from "./views/GlobalConfigView.vue";
 import DoctorView from "./views/DoctorView.vue";
 import SettingsAboutView from "./views/SettingsAboutView.vue";

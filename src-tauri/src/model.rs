@@ -19,6 +19,43 @@ impl Default for LinkMode {
     }
 }
 
+/// 云端多机同步配置（仅持久化到本机 ~/.easy-agenthub/settings.json，严禁导出到脱敏清单或 Git）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CloudSyncConfig {
+    /// 用户输入的服务器 IP 或完整 URL（如 "192.168.1.10" 或 "http://host/agenthub-sync"）
+    pub server_url: String,
+    /// 自动探测解析后的标准基址（缓存加速）
+    pub resolved_url: Option<String>,
+    /// 访问令牌（Bearer Token）
+    pub token: String,
+    /// 同步空间 / 命名空间（默认 "default"）
+    pub namespace: String,
+    /// 本机设备名称（用于云端标记最近推送来源）
+    pub device_name: String,
+    /// 从云端下载 Skill 后是否默认软连到本机已检测的 AI 工具
+    pub auto_link_after_pull: bool,
+    /// 最近一次云端推送/拉取时间
+    pub last_cloud_sync_at: Option<String>,
+}
+
+impl Default for CloudSyncConfig {
+    fn default() -> Self {
+        let host = std::env::var("COMPUTERNAME")
+            .or_else(|_| std::env::var("HOSTNAME"))
+            .unwrap_or_else(|_| "My-PC".into());
+        Self {
+            server_url: String::new(),
+            resolved_url: None,
+            token: String::new(),
+            namespace: "default".into(),
+            device_name: host,
+            auto_link_after_pull: true,
+            last_cloud_sync_at: None,
+        }
+    }
+}
+
 /// 应用全局设置（持久化到 ~/.easy-agenthub/settings.json）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -32,6 +69,8 @@ pub struct AppSettings {
     pub minimize_to_tray: bool,
     #[serde(default)]
     pub instant_sync: bool,
+    #[serde(default)]
+    pub cloud_sync: CloudSyncConfig,
 }
 
 impl Default for AppSettings {
@@ -45,6 +84,7 @@ impl Default for AppSettings {
             update_auto_check: true,
             minimize_to_tray: false,
             instant_sync: false,
+            cloud_sync: CloudSyncConfig::default(),
         }
     }
 }
@@ -360,6 +400,141 @@ pub struct GitSyncStatus {
     pub dirty_files: usize,
     pub last_commit: Option<String>,
     pub sanitized_manifest_exists: bool,
+}
+
+/// 自建云端同步服务器连通性探测结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudConnectionInfo {
+    pub ok: bool,
+    pub auth_ok: bool,
+    pub resolved_url: String,
+    pub server_version: String,
+    pub latency_ms: u64,
+    pub storage_bytes: u64,
+    pub quota_bytes: u64,
+    pub namespaces: Vec<String>,
+    pub message: String,
+}
+
+/// 云端单个 Skill 元数据
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudSkillMeta {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    pub version: Option<String>,
+    pub content_sha256: String,
+    #[serde(default)]
+    pub file_count: usize,
+    #[serde(default)]
+    pub total_size: u64,
+    #[serde(default)]
+    pub updated_at: String,
+    #[serde(default)]
+    pub device_name: String,
+}
+
+/// 云端全局规则文件元数据
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudRuleMeta {
+    pub filename: String,
+    pub sha256: String,
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default)]
+    pub updated_at: String,
+    #[serde(default)]
+    pub device_name: String,
+}
+
+/// 云端脱敏配置快照元数据
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CloudConfigMeta {
+    #[serde(default)]
+    pub exists: bool,
+    #[serde(default)]
+    pub sha256: String,
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default)]
+    pub updated_at: String,
+    #[serde(default)]
+    pub device_name: String,
+    #[serde(default)]
+    pub mcp_count: usize,
+    #[serde(default)]
+    pub preset_count: usize,
+    #[serde(default)]
+    pub cli_count: usize,
+    #[serde(default)]
+    pub agent_count: usize,
+    #[serde(default)]
+    pub rule_count: usize,
+}
+
+/// 本地与云端单个 Skill 的比对项
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudSkillDiffItem {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// "synced" | "local_only" | "cloud_only" | "local_newer" | "cloud_newer" | "modified"
+    pub status: String,
+    pub has_local: bool,
+    pub in_hub: bool,
+    pub local_sha256: Option<String>,
+    pub local_file_count: usize,
+    pub local_size_bytes: u64,
+    pub local_modified_at: Option<String>,
+    pub local_agents: Vec<String>,
+    pub has_cloud: bool,
+    pub cloud_sha256: Option<String>,
+    pub cloud_file_count: usize,
+    pub cloud_size_bytes: u64,
+    pub cloud_updated_at: Option<String>,
+    pub cloud_device_name: Option<String>,
+}
+
+/// 云端同步中心总览比对快照
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudOverview {
+    pub resolved_url: String,
+    pub namespace: String,
+    pub server_time: String,
+    pub storage_bytes: u64,
+    pub quota_bytes: u64,
+    pub skills: Vec<CloudSkillDiffItem>,
+    pub cloud_config: CloudConfigMeta,
+    pub cloud_rules: Vec<CloudRuleMeta>,
+    pub local_mcp_count: usize,
+    pub local_preset_count: usize,
+    pub local_cli_count: usize,
+    pub local_rule_count: usize,
+    pub synced_count: usize,
+    pub local_only_count: usize,
+    pub cloud_only_count: usize,
+    pub diff_count: usize,
+}
+
+/// 单条云同步操作日志
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudItemActionLog {
+    pub id: String,
+    /// "push" | "pull" | "delete" | "config"
+    pub action: String,
+    /// "ok" | "skipped" | "error"
+    pub status: String,
+    pub detail: String,
+}
+
+/// 批量云同步操作结果
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CloudBatchResult {
+    pub total_ok: usize,
+    pub total_skipped: usize,
+    pub total_errors: usize,
+    pub logs: Vec<CloudItemActionLog>,
 }
 
 /// 中央仓库持久化模型（~/.easy-agenthub/hub.json）

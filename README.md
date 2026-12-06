@@ -28,6 +28,10 @@
   - 按工作场景打包轻量化 MCP + Skills + 规则组合，支持从任意工具一键快照克隆，并提供「独占切换」与「追加挂载」双模式。
 - **项目级能力挂载（Project Mounts）**：
   - 为单个代码仓库独立挂载项目级 `.mcp.json` 与 `.claude/skills` / `.codex/skills` / `.gemini/skills` 软连接，不污染全局环境，支持一键安全卸载。
+- **自建云端多机同步中心（`server/agenthub-sync` + 多端一键部署程序）**：
+  - 客户端默认不绑定任何中心化或私人云端，输入自己搭建的服务器 IP 与访问令牌（自动探测 `/agenthub-sync` / `:9446`）即可实时比对多台电脑上的全部 Skills（确定性 SHA-256 指纹：已一致 / 仅本地 / 仅云端 / 有差异）。
+  - 支持自由勾选单个或批量 Skills **推送到云端** 或 **从云端下载到本地**（覆写前自动备份，下载后可一键软连到本机已装 AI 工具），并同步全局规则与脱敏中央配置。
+  - 内置 4 种开箱一键部署方式：Linux `curl | sudo bash` 一行安装脚本（`deploy/quick-install.sh`）、跨平台 SSH 远程一键部署向导（`deploy/oneclick_deploy.py`）、Docker Compose（`docker-compose.yml`）以及 Windows/macOS 局域网双击启动器（`start-local.bat` / `start-local.sh`），详见 [服务端部署手册](server/agenthub-sync/README.md)。
 - **脱敏配置包与中央仓库安全 Git 云同步**：
   - 自动将所有 `KEY/TOKEN/SECRET/AUTH` 替换为 `${ENV_VAR}` 占位符并写入严格 `.gitignore`，安全同步 Skills、规则与脱敏清单到私有 Git 仓库，跨机一键恢复且保留本机真实密钥。
 - **全局配置、快照回滚与健康体检（Doctor）**：
@@ -73,6 +77,9 @@ easy-agenthub-cli doctor                                    # 执行失效链接
 easy-agenthub-cli presets                                   # 查看全部场景能力套件
 easy-agenthub-cli apply-preset dev-lite claude-code --replace # 独占切换指定工具的能力套件
 easy-agenthub-cli mount E:\my-repo dev-lite                 # 将套件挂载到单个代码仓库
+easy-agenthub-cli cloud status                              # 查看本机与云端服务器的 Skill 与配置比对状态
+easy-agenthub-cli cloud push --all                          # 一键推送本机变更 Skills 与脱敏配置到云端
+easy-agenthub-cli cloud pull --all --sync                   # 从云端拉取最新 Skills/配置并软连分发到本机工具
 easy-agenthub-cli --about                                   # 查看软件与作者信息
 ```
 
